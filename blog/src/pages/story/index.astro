@@ -127,7 +127,70 @@ const entries = (await getCollection("diary")).sort(
       backdrop-filter: blur(8px);
     }
 
+    /* 暖光晕：像台灯的光，从书本后面漫出来 */
+    .db-stage::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(78vw, 1080px);
+      height: min(70vh, 700px);
+      background: radial-gradient(
+        ellipse at center,
+        rgba(255, 190, 110, 0.15) 0%,
+        rgba(255, 190, 110, 0.05) 45%,
+        transparent 70%
+      );
+      pointer-events: none;
+    }
+
+    /* 窗外那轮月亮 */
+    .db-stage::after {
+      content: "";
+      position: absolute;
+      top: 11%;
+      right: 9%;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 35%, #fff8e7 0%, #ffedc2 55%, rgba(255, 237, 194, 0) 100%);
+      box-shadow: 0 0 42px 14px rgba(255, 237, 194, 0.16);
+      opacity: 0.8;
+      pointer-events: none;
+    }
+
+    .db-stars {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .db-stars span {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255, 243, 214, 0.9);
+      box-shadow: 0 0 6px 1px rgba(255, 243, 214, 0.5);
+      animation: db-twinkle 3.5s ease-in-out infinite;
+    }
+
+    @keyframes db-twinkle {
+      0%,
+      100% {
+        opacity: 0.12;
+        transform: scale(0.6);
+      }
+      50% {
+        opacity: 0.9;
+        transform: scale(1);
+      }
+    }
+
     .db-row {
+      position: relative;
+      z-index: 1;
       display: flex;
       align-items: center;
       gap: 14px;
@@ -135,7 +198,8 @@ const entries = (await getCollection("diary")).sort(
 
     .db-book {
       position: relative;
-      width: min(calc(100vw - 140px), 1000px);
+      /* 宽度同时受视口宽、视口高（保持 16:10.5 比例）、上限三重约束，大屏不空旷 */
+      width: min(calc(100vw - 140px), calc((100vh - 170px) * 16 / 10.5), 1180px);
       aspect-ratio: 16 / 10.5;
       perspective: 2400px;
       transform: scale(0.96);
@@ -325,7 +389,10 @@ const entries = (await getCollection("diary")).sort(
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
       border-radius: 18px;
-      background: linear-gradient(150deg, #fffaf2 0%, #ffedd9 52%, #ffddb9 100%);
+      background:
+        radial-gradient(rgba(154, 106, 69, 0.055) 1px, transparent 1.6px),
+        linear-gradient(150deg, #fffaf2 0%, #ffedd9 52%, #ffddb9 100%);
+      background-size: 20px 20px, auto;
       box-shadow:
         0 24px 64px rgba(0, 0, 0, 0.45),
         inset 0 1px 0 rgba(255, 255, 255, 0.9);
@@ -358,6 +425,70 @@ const entries = (await getCollection("diary")).sort(
       width: 7px;
       border-radius: 2px;
       background: repeating-linear-gradient(to bottom, #fffdf8 0 2px, #f0e2cd 2px 3px);
+    }
+
+    /* 手账风内框 */
+    .db-cover-frame {
+      position: absolute;
+      inset: 13px;
+      border: 1.5px solid rgba(154, 106, 69, 0.38);
+      border-radius: 12px;
+      pointer-events: none;
+    }
+
+    .db-cover-corner {
+      position: absolute;
+      font-size: 12px;
+      line-height: 1;
+      color: rgba(154, 106, 69, 0.5);
+      pointer-events: none;
+    }
+
+    .db-cover-c1 {
+      top: 21px;
+      left: 25px;
+    }
+
+    .db-cover-c2 {
+      top: 21px;
+      right: 25px;
+    }
+
+    .db-cover-c3 {
+      bottom: 21px;
+      left: 25px;
+    }
+
+    .db-cover-c4 {
+      bottom: 21px;
+      right: 25px;
+    }
+
+    .db-cover-date {
+      font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+      font-size: clamp(11px, 1.3vw, 13px);
+      letter-spacing: 0.3em;
+      color: #a57a55;
+    }
+
+    .db-cover-spark {
+      position: absolute;
+      font-size: 11px;
+      line-height: 1;
+      color: rgba(226, 89, 75, 0.8);
+      pointer-events: none;
+      animation: db-twinkle 3.2s ease-in-out infinite;
+    }
+
+    .db-cover-s1 {
+      top: -12px;
+      left: -16px;
+    }
+
+    .db-cover-s2 {
+      bottom: -10px;
+      right: -14px;
+      animation-delay: 1.6s;
     }
 
     .db-cover-kicker {
@@ -393,16 +524,15 @@ const entries = (await getCollection("diary")).sort(
       background: #f7e8d8;
     }
 
+    /* 两个圆头像同一条中线对齐（之前一上一下的偏移去掉了） */
     .db-cover-a1 {
       object-position: 47% 48%;
-      transform: translateY(-9%);
       z-index: 1;
     }
 
     .db-cover-a2 {
       object-position: 45% 55%;
       margin-left: calc(clamp(64px, 8vw, 96px) * -0.32);
-      transform: translateY(9%);
       z-index: 2;
     }
 
@@ -415,6 +545,21 @@ const entries = (await getCollection("diary")).sort(
       color: #e2594b;
       z-index: 3;
       text-shadow: 0 1px 0 #fff;
+      animation: db-beat 2.4s ease-in-out infinite;
+    }
+
+    @keyframes db-beat {
+      0%,
+      30%,
+      100% {
+        transform: translate(-50%, -50%) scale(1);
+      }
+      10% {
+        transform: translate(-50%, -50%) scale(1.25);
+      }
+      20% {
+        transform: translate(-50%, -50%) scale(1.08);
+      }
     }
 
     .db-cover-hint {
@@ -516,6 +661,8 @@ const entries = (await getCollection("diary")).sort(
     }
 
     .db-indicator {
+      position: relative;
+      z-index: 1;
       color: rgba(255, 255, 255, 0.85);
       font-size: 13px;
       letter-spacing: 0.22em;
@@ -545,8 +692,13 @@ const entries = (await getCollection("diary")).sort(
 
     @media (max-width: 640px) {
       .db-book {
-        width: min(calc(100vw - 100px), 1000px);
+        width: min(calc(100vw - 100px), calc((100vh - 210px) * 16 / 12), 1000px);
         aspect-ratio: 16 / 12;
+      }
+
+      .db-cover-face {
+        padding: 16px;
+        gap: 8px;
       }
 
       .db-row {

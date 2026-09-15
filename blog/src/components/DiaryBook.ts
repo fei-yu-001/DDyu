@@ -50,12 +50,20 @@ export function initDiaryBook() {
           <div class="db-flipper" aria-hidden="true"></div>
           <div class="db-cover" role="button" tabindex="0" aria-label="翻开日记">
             <div class="db-cover-face">
+              <span class="db-cover-frame" aria-hidden="true"></span>
+              <span class="db-cover-corner db-cover-c1" aria-hidden="true">&#10022;</span>
+              <span class="db-cover-corner db-cover-c2" aria-hidden="true">&#10022;</span>
+              <span class="db-cover-corner db-cover-c3" aria-hidden="true">&#10022;</span>
+              <span class="db-cover-corner db-cover-c4" aria-hidden="true">&#10022;</span>
               <span class="db-cover-kicker">七七 &amp; 斐哥</span>
               <span class="db-cover-title">我们的故事</span>
+              <span class="db-cover-date" aria-hidden="true">&#8212; 2026 &#183; 09 &#183; 13 &#8212;</span>
               <span class="db-cover-duo">
                 <img class="db-cover-avatar db-cover-a1" src="/qiqi-avatar.jpg" alt="七七" />
                 <img class="db-cover-avatar db-cover-a2" src="/feige-avatar.jpg" alt="斐哥" />
                 <span class="db-cover-heart">&#9829;</span>
+                <span class="db-cover-spark db-cover-s1" aria-hidden="true">&#10022;</span>
+                <span class="db-cover-spark db-cover-s2" aria-hidden="true">&#10022;</span>
               </span>
               <span class="db-cover-hint">点击翻开</span>
             </div>
@@ -66,6 +74,23 @@ export function initDiaryBook() {
     </div>
     <span class="db-indicator"></span>
   `;
+
+  // 背景星光：大画布不空，月亮和星星都挂在封面外
+  const stars = document.createElement("div");
+  stars.className = "db-stars";
+  stars.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 46; i++) {
+    const s = document.createElement("span");
+    s.style.left = (Math.random() * 100).toFixed(2) + "%";
+    s.style.top = (Math.random() * 100).toFixed(2) + "%";
+    const size = (1.5 + Math.random() * 2.5).toFixed(2);
+    s.style.width = size + "px";
+    s.style.height = size + "px";
+    s.style.animationDuration = (2.4 + Math.random() * 4).toFixed(2) + "s";
+    s.style.animationDelay = (-Math.random() * 6).toFixed(2) + "s";
+    stars.appendChild(s);
+  }
+  stage.prepend(stars);
   bookRoot.appendChild(stage);
 
   const book = stage.querySelector(".db-book");
@@ -164,7 +189,8 @@ export function initDiaryBook() {
 
   function refresh() {
     const open = state === "open";
-    prevBtn.disabled = !open || idx === 0;
+    // 第一页的「上一页」= 翻回封面，所以只要开着就一直可点
+    prevBtn.disabled = !open;
     nextBtn.disabled = !open || idx === spreads.length - 1;
     indicator.textContent = state === "closed" ? "封 面" : `第 ${idx + 1} / ${spreads.length} 页`;
   }
@@ -198,6 +224,11 @@ export function initDiaryBook() {
 
   function flip(dir: number) {
     if (state !== "open") return;
+    // 第一页再往前翻 = 合上封面，回到封面页
+    if (dir === -1 && idx === 0) {
+      close();
+      return;
+    }
     const target = idx + dir;
     if (target < 0 || target >= spreads.length) return;
     state = "flipping";
