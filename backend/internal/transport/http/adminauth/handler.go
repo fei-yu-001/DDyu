@@ -177,12 +177,18 @@ func newTokenResponse(value adminapp.Tokens) tokenResponse {
 	return tokenResponse{AccessToken: value.AccessToken, AccessTokenExpiresAt: value.AccessTokenExpiresAt.Format(time.RFC3339), RefreshTokenExpiresAt: value.RefreshTokenExpiresAt.Format(time.RFC3339)}
 }
 
-func (h *Handler) setSessionCookies(c *gin.Context, value adminapp.Tokens) {
-	secure := h.secureCookies || c.Request.TLS != nil
+// SetSessionCookies 写入 access / refresh / page-session 三个会话 cookie。
+// 登录与刷新接口、/story/ 整页门禁共用同一套写法。
+func SetSessionCookies(c *gin.Context, value adminapp.Tokens, secureCookies bool) {
+	secure := secureCookies || c.Request.TLS != nil
 	c.SetSameSite(http.SameSiteStrictMode)
 	c.SetCookie(adminsession.AccessCookieName, value.AccessToken, cookieMaxAge(value.AccessTokenExpiresAt), adminsession.AccessCookiePath, "", secure, true)
 	c.SetCookie(adminsession.RefreshCookieName, value.RefreshToken, cookieMaxAge(value.RefreshTokenExpiresAt), adminsession.RefreshCookiePath, "", secure, true)
 	c.SetCookie(adminsession.PageSessionCookieName, value.AccessToken, cookieMaxAge(value.AccessTokenExpiresAt), adminsession.PageSessionCookiePath, "", secure, true)
+}
+
+func (h *Handler) setSessionCookies(c *gin.Context, value adminapp.Tokens) {
+	SetSessionCookies(c, value, h.secureCookies)
 }
 
 func (h *Handler) clearSessionCookies(c *gin.Context) {

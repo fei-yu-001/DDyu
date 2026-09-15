@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	adminauthapp "github.com/chenyme/grok2api/backend/internal/application/adminauth"
+	adminauthhttp "github.com/chenyme/grok2api/backend/internal/transport/http/adminauth"
 	"github.com/chenyme/grok2api/backend/internal/transport/http/adminsession"
 	"github.com/chenyme/grok2api/backend/internal/transport/http/middleware"
 	"github.com/gin-gonic/gin"
@@ -18,7 +19,7 @@ import (
 const FrontendBasePath = "/studio"
 
 // registerFrontend 托管博客静态产物（根路径）与创意工坊静态文件（含 SPA 回退）。
-func registerFrontend(router *gin.Engine, adminService *adminauthapp.Service, studioPath, blogPath string) {
+func registerFrontend(router *gin.Engine, adminService *adminauthapp.Service, secureCookies bool, studioPath, blogPath string) {
 	studioRoot, studioIndexPath, studioOK := frontendRoot(studioPath)
 	blog := newBlogSite(blogPath)
 
@@ -39,6 +40,17 @@ func registerFrontend(router *gin.Engine, adminService *adminauthapp.Service, st
 				if _, err := adminService.AuthenticateAccess(c.Request.Context(), raw); err == nil {
 					c.Next()
 					return
+				}
+			}
+			// access JWT 是短 TTL：过期后用 refresh cookie（长效）自续期并重发三个会话 cookie，
+			// 避免刷新日记页被弹去工坊登录页（SPA 自己能续，整页门禁原来不会）。
+			if refreshRaw, err := c.Cookie(adminsession.RefreshCookieName); err == nil {
+				if refreshRaw = strings.TrimSpace(refreshRaw); refreshRaw != "" {
+					if tokens, err := adminService.Refresh(c.Request.Context(), refreshRaw); err == nil {
+						adminauthhttp.SetSessionCookies(c, tokens, secureCookies)
+						c.Next()
+						return
+					}
 				}
 			}
 			c.Redirect(http.StatusFound, "/studio/login")

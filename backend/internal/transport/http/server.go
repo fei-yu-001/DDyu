@@ -208,6 +208,6 @@ func New(deps Dependencies) *gin.Engine {
 	mediaHandler.RegisterClient(v1)
 	// 客户端密钥可用的临时输入端点（图编首帧图、视频参考图/源视频的上传与导入）。
 	mediaHandler.RegisterClientInputs(v1)
-	registerFrontend(router, deps.AdminAuth, deps.FrontendStaticPath, deps.BlogStaticPath)
+	registerFrontend(router, deps.AdminAuth, deps.SecureCookies, deps.FrontendStaticPath, deps.BlogStaticPath)
 	return router
 }
