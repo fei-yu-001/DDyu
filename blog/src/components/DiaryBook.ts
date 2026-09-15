@@ -212,7 +212,7 @@ export function initDiaryBook() {
     refresh();
   }
 
-  // 合上日记：回到封面（叉号 / Esc / 点书本外都走这里）
+  // 合上日记：回到封面（叉号 / Esc / 点书本外；封面状态下叉号 / Esc 会回首页）
   function toCover() {
     state = "closed";
     idx = 0;
@@ -296,7 +296,16 @@ export function initDiaryBook() {
       else close();
     }
   });
-  closeBtn.addEventListener("click", toCover);
+  // 关闭：书开着 → 合回封面；已在封面 → 回首页
+  function closeAction() {
+    if (state === "closed") {
+      location.href = "/";
+      return;
+    }
+    toCover();
+  }
+
+  closeBtn.addEventListener("click", closeAction);
   prevBtn.addEventListener("click", () => flip(-1));
   nextBtn.addEventListener("click", () => flip(1));
   stage.addEventListener("click", (e) => {
@@ -304,7 +313,7 @@ export function initDiaryBook() {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      toCover();
+      closeAction();
       return;
     }
     if (state === "closed") return;
