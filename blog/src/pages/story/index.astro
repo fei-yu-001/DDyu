@@ -134,8 +134,11 @@ const entries = (await getCollection("diary")).sort(
       justify-content: center;
       gap: 16px;
       padding: 16px;
-      background: rgba(9, 13, 24, 0.8);
-      backdrop-filter: blur(8px);
+      /* 咱家窗外的夜色：真图 + 一层薄暗纱，让书本保持视觉焦点 */
+      background:
+        linear-gradient(rgba(9, 13, 24, 0.45), rgba(9, 13, 24, 0.68)),
+        url("/bg-night.jpg") center / cover no-repeat;
+      background-color: #090d18;
     }
 
     /* 暖光晕：像台灯的光，从书本后面漫出来 */
@@ -153,21 +156,6 @@ const entries = (await getCollection("diary")).sort(
         rgba(255, 190, 110, 0.05) 45%,
         transparent 70%
       );
-      pointer-events: none;
-    }
-
-    /* 窗外那轮月亮 */
-    .db-stage::after {
-      content: "";
-      position: absolute;
-      top: 11%;
-      right: 9%;
-      width: 52px;
-      height: 52px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 38% 35%, #fff8e7 0%, #ffedc2 55%, rgba(255, 237, 194, 0) 100%);
-      box-shadow: 0 0 42px 14px rgba(255, 237, 194, 0.16);
-      opacity: 0.8;
       pointer-events: none;
     }
 
