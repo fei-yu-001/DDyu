@@ -19,7 +19,6 @@ interface Spread {
 export function initDiaryBook() {
   const template = document.getElementById("diary-data");
   const bookRoot = document.getElementById("diary-book");
-  const fallback = document.getElementById("story-fallback");
   if (!template || !bookRoot) return;
 
   const entries: Entry[] = [...template.content.querySelectorAll(".db-entry")].map((el) => ({
@@ -32,7 +31,7 @@ export function initDiaryBook() {
   if (entries.length === 0) return;
 
   let idx = 0;
-  let state = "closed"; // closed | open | flipping | exited
+  let state = "closed"; // closed | open | flipping
   let spreads: Spread[] = [];
 
   const stage = document.createElement("div");
@@ -213,29 +212,16 @@ export function initDiaryBook() {
     refresh();
   }
 
-  // 退出日记：整个浮层隐藏，露出下面的列表页（叉号 / Esc / 点书本外都走这里）
-  function exit() {
-    if (state === "exited") return;
-    state = "exited";
+  // 合上日记：回到封面（叉号 / Esc / 点书本外都走这里）
+  function toCover() {
+    state = "closed";
     idx = 0;
     cover.classList.remove("open");
     book.classList.remove("open");
     flipper.classList.remove("db-fwd", "db-bwd", "db-at-back");
     flipper.innerHTML = "";
     document.documentElement.classList.remove("db-locked");
-    bookRoot.hidden = true;
-    if (fallback) fallback.hidden = false;
-    refresh();
-  }
-
-  // 重开日记（列表页的「翻开日记本」按钮）
-  function enter() {
-    if (state !== "exited") return;
-    state = "closed";
-    idx = 0;
     renderSpread();
-    bookRoot.hidden = false;
-    if (fallback) fallback.hidden = true;
     refresh();
   }
 
@@ -289,7 +275,7 @@ export function initDiaryBook() {
     flipper.addEventListener("transitionend", function handler(e) {
       if (e.propertyName !== "transform") return;
       flipper.removeEventListener("transitionend", handler);
-      if (state === "exited") return; // 翻页途中被退出：不再落定
+      if (state !== "flipping") return; // 翻页途中被合上：不再落定
       idx = target;
       renderSpread();
       flipper.classList.remove(endClass, "db-at-back");
@@ -310,17 +296,15 @@ export function initDiaryBook() {
       else close();
     }
   });
-  closeBtn.addEventListener("click", exit);
+  closeBtn.addEventListener("click", toCover);
   prevBtn.addEventListener("click", () => flip(-1));
   nextBtn.addEventListener("click", () => flip(1));
   stage.addEventListener("click", (e) => {
-    if (e.target === stage) exit();
+    if (e.target === stage) toCover();
   });
-  const reopenBtn = document.getElementById("story-reopen");
-  if (reopenBtn instanceof HTMLButtonElement) reopenBtn.addEventListener("click", enter);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      exit();
+      toCover();
       return;
     }
     if (state === "closed") return;
@@ -333,5 +317,4 @@ export function initDiaryBook() {
   spreads = buildSpreads();
   renderSpread();
   refresh();
-  if (fallback) fallback.hidden = true;
 }
