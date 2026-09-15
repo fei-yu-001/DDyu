@@ -19,6 +19,17 @@ const entries = (await getCollection("diary")).sort(
       <p class="mt-4 text-lg text-slate-600 dark:text-slate-400">
         每次我们分开的时候，就把一天的经历所得写在这里。后面都是美好的回忆。
       </p>
+      <button
+        id="story-reopen"
+        type="button"
+        class="mt-6 inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white/80 px-5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-white hover:shadow dark:border-slate-600 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-800"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4">
+          <path d="M12 7v14" />
+          <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+        </svg>
+        翻开日记本
+      </button>
     </div>
 
     <section class="mb-12 space-y-6 rounded-2xl bg-slate-100/70 p-6 dark:bg-slate-900/50 sm:p-8">

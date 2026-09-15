@@ -32,7 +32,7 @@ export function initDiaryBook() {
   if (entries.length === 0) return;
 
   let idx = 0;
-  let state = "closed"; // closed | open | flipping
+  let state = "closed"; // closed | open | flipping | exited
   let spreads: Spread[] = [];
 
   const stage = document.createElement("div");
@@ -213,6 +213,32 @@ export function initDiaryBook() {
     refresh();
   }
 
+  // 退出日记：整个浮层隐藏，露出下面的列表页（叉号 / Esc / 点书本外都走这里）
+  function exit() {
+    if (state === "exited") return;
+    state = "exited";
+    idx = 0;
+    cover.classList.remove("open");
+    book.classList.remove("open");
+    flipper.classList.remove("db-fwd", "db-bwd", "db-at-back");
+    flipper.innerHTML = "";
+    document.documentElement.classList.remove("db-locked");
+    bookRoot.hidden = true;
+    if (fallback) fallback.hidden = false;
+    refresh();
+  }
+
+  // 重开日记（列表页的「翻开日记本」按钮）
+  function enter() {
+    if (state !== "exited") return;
+    state = "closed";
+    idx = 0;
+    renderSpread();
+    bookRoot.hidden = false;
+    if (fallback) fallback.hidden = true;
+    refresh();
+  }
+
   function setUnderlying(left: HTMLElement, right: Node[], leftNo: number, rightNo: number) {
     spreadEl.innerHTML = "";
     const l = pageNode("left", [left], leftNo);
@@ -263,6 +289,7 @@ export function initDiaryBook() {
     flipper.addEventListener("transitionend", function handler(e) {
       if (e.propertyName !== "transform") return;
       flipper.removeEventListener("transitionend", handler);
+      if (state === "exited") return; // 翻页途中被退出：不再落定
       idx = target;
       renderSpread();
       flipper.classList.remove(endClass, "db-at-back");
@@ -283,16 +310,21 @@ export function initDiaryBook() {
       else close();
     }
   });
-  closeBtn.addEventListener("click", close);
+  closeBtn.addEventListener("click", exit);
   prevBtn.addEventListener("click", () => flip(-1));
   nextBtn.addEventListener("click", () => flip(1));
   stage.addEventListener("click", (e) => {
-    if (e.target === stage) close();
+    if (e.target === stage) exit();
   });
+  const reopenBtn = document.getElementById("story-reopen");
+  if (reopenBtn instanceof HTMLButtonElement) reopenBtn.addEventListener("click", enter);
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      exit();
+      return;
+    }
     if (state === "closed") return;
-    if (e.key === "Escape") close();
-    else if (e.key === "ArrowRight") flip(1);
+    if (e.key === "ArrowRight") flip(1);
     else if (e.key === "ArrowLeft") flip(-1);
   });
 
