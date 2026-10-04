@@ -826,9 +826,41 @@ func TestStreamingImageEditRejectsModeratedFinalImage(t *testing.T) {
 	if kind, delta, err := parseUpstreamFrame(final, parsed); err != nil || kind != "" || delta != "" || len(parsed.Images) != 0 {
 		t.Fatalf("fallback kind=%q delta=%q images=%#v err=%v", kind, delta, parsed.Images, err)
 	}
-	capture := append(append([]byte(nil), frame...), final...)
-	if urls := imageEditResultURLs(parsed, capture); len(urls) != 0 {
+	if urls := imageEditResultURLs(parsed); len(urls) != 0 {
 		t.Fatalf("moderated capture leaked images: %#v", urls)
+	}
+}
+
+// 上游在编辑会话里顺带返回的示例卡片图不得被当成编辑结果（2026-10-04 假绿事故：
+// 三组不同底图与 prompt 全部返回同一张示例图，审计却是 200 且有输出图）。
+func TestImageEditResultIgnoresCardAttachmentAndTextImages(t *testing.T) {
+	card := []byte(`{"result":{"response":{"cardAttachment":{"jsonData":"{\"image_chunk\":{\"imageUrl\":\"users/test/example/sample.jpg\",\"progress\":100}}"}}}}`)
+	parsed, err := consumeUpstream(bytes.NewReader(card), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(parsed.Images) == 0 {
+		t.Fatalf("卡片附图应仍作为通用聊天图片收集，images=%#v", parsed.Images)
+	}
+	if len(parsed.generatedImages) != 0 {
+		t.Fatalf("卡片附图不得进入生成产物集合：%#v", parsed.generatedImages)
+	}
+	if urls := imageEditResultURLs(&parsed); len(urls) != 0 {
+		t.Fatalf("图编结果泄漏了卡片附图：%#v", urls)
+	}
+}
+
+// 真正的编辑产物来自 imagine 完成帧与 modelResponse.generatedImageUrls。
+func TestImageEditResultAcceptsGeneratedFrames(t *testing.T) {
+	fixture := []byte(`{"result":{"response":{"streamingImageGenerationResponse":{"imageUrl":"users/test/generated/edit/final.jpg","progress":100}}}}` +
+		`{"result":{"response":{"modelResponse":{"generatedImageUrls":["users/test/generated/edit/final.jpg"]}}}}`)
+	parsed, err := consumeUpstream(bytes.NewReader(fixture), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"https://assets.grok.com/users/test/generated/edit/final.jpg"}
+	if got := imageEditResultURLs(&parsed); !slices.Equal(got, want) {
+		t.Fatalf("urls = %#v, want %#v", got, want)
 	}
 }
 

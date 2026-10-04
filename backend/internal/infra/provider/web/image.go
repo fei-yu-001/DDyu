@@ -886,7 +886,7 @@ func (a *Adapter) editImageAttempt(ctx context.Context, request provider.ImageEd
 	if consumeErr != nil {
 		return nil, consumeErr
 	}
-	urls := imageEditResultURLs(&parsed, capture.Bytes())
+	urls := imageEditResultURLs(&parsed)
 	if len(urls) == 0 {
 		return jsonProviderResponse(http.StatusBadGateway, map[string]any{"error": map[string]any{
 			"message": "上游未返回可用的编辑图片",
@@ -1001,7 +1001,7 @@ func (a *Adapter) streamImageEdit(
 		_ = writer.CloseWithError(consumeErr)
 		return
 	}
-	urls := imageEditResultURLs(&parsed, capture.Bytes())
+	urls := imageEditResultURLs(&parsed)
 	if len(urls) == 0 {
 		err := fmt.Errorf("上游未返回可用的编辑图片")
 		a.egress.Feedback(context.WithoutCancel(ctx), lease.NodeID, 0, err)
@@ -1061,16 +1061,13 @@ func imageEditEventSize(size, aspectRatio string) string {
 	}
 }
 
-func imageEditResultURLs(parsed *parsedChat, captured []byte) []string {
-	values := append([]string(nil), parsed.Images...)
-	if len(values) == 0 {
-		values = extractCapturedImageURLs(captured)
-	}
-	if len(values) == 0 {
-		values = extractMarkdownImages(parsed.Text.String())
-	}
-	result := make([]string, 0, len(values))
-	for _, value := range values {
+// imageEditResultURLs 只认上游明确标注为本次生成产物的图片。
+// 早期版本会在解析不到结果时从原始流里刮任意图片 URL、或从正文里刮 markdown 图片兜底，
+// 于是上游顺带返回的示例图会被当成编辑结果，HTTP 200 + 有图但内容完全无关（假绿）。
+// 现在拿不到生成帧就返回空，由调用方给出 image_edit_incomplete。
+func imageEditResultURLs(parsed *parsedChat) []string {
+	result := make([]string, 0, len(parsed.generatedImages))
+	for _, value := range parsed.generatedImages {
 		value = absoluteAssetURL(value)
 		if _, moderated := parsed.moderatedImages[value]; moderated || containsString(result, value) {
 			continue

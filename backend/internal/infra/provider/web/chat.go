@@ -148,6 +148,9 @@ type parsedChat struct {
 	xSearchKeys            map[string]struct{}
 	cardCache              map[string]map[string]any
 	moderatedImages        map[string]struct{}
+	// generatedImages 只登记上游明确声明为「本次生成产物」的图片，即 imagine 的完成帧
+	// 与 modelResponse.generatedImageUrls。聊天卡片附图可能夹带无关图片，不入此列。
+	generatedImages []string
 	citationIndex          map[string]int
 	lastCitation           int
 	ServerTools            int64
@@ -1058,7 +1061,7 @@ func parseUpstreamFrame(data []byte, parsed *parsedChat) (string, string, error)
 			completed, _ := imageResponse["isFinal"].(bool)
 			if completed || imageResponse["progress"] == float64(100) {
 				rawURL = absoluteAssetURL(rawURL)
-				parsed.Images = appendUniqueString(parsed.Images, rawURL)
+				recordGeneratedImage(parsed, rawURL)
 				return "image", rawURL, nil
 			}
 		}
@@ -1149,7 +1152,7 @@ func antiBotProviderResponse() *provider.Response {
 
 func collectModelResponseImages(parsed *parsedChat, modelResponse map[string]any) string {
 	first := ""
-	appendImage := func(value string) {
+	appendImage := func(value string, generated bool) {
 		if strings.TrimSpace(value) == "" {
 			return
 		}
@@ -1157,18 +1160,20 @@ func collectModelResponseImages(parsed *parsedChat, modelResponse map[string]any
 		if _, moderated := parsed.moderatedImages[value]; moderated {
 			return
 		}
-		if containsString(parsed.Images, value) {
-			return
+		known := containsString(parsed.Images, value)
+		if generated {
+			recordGeneratedImage(parsed, value)
+		} else if !known {
+			parsed.Images = append(parsed.Images, value)
 		}
-		parsed.Images = append(parsed.Images, value)
-		if first == "" {
+		if !known && first == "" {
 			first = value
 		}
 	}
 	if urls, ok := modelResponse["generatedImageUrls"].([]any); ok {
 		for _, raw := range urls {
 			value, _ := raw.(string)
-			appendImage(value)
+			appendImage(value, true)
 		}
 	}
 	if cards, ok := modelResponse["cardAttachmentsJson"].([]any); ok {
@@ -1178,10 +1183,17 @@ func collectModelResponseImages(parsed *parsedChat, modelResponse map[string]any
 			if encoded == "" || json.Unmarshal([]byte(encoded), &card) != nil {
 				continue
 			}
-			appendImage(imageURLFromCardData(card))
+			appendImage(imageURLFromCardData(card), false)
 		}
 	}
 	return first
+}
+
+// recordGeneratedImage 把图片同时登记进通用结果集和「本次生成产物」集合。
+// 图编只认后者，避免把上游顺带返回的示例图当成编辑结果（假绿）。
+func recordGeneratedImage(parsed *parsedChat, value string) {
+	parsed.Images = appendUniqueString(parsed.Images, value)
+	parsed.generatedImages = appendUniqueString(parsed.generatedImages, value)
 }
 
 func markModeratedImage(parsed *parsedChat, value string) {
