@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowUp, ExternalLink, ImageUpscale, Images, Loader2, TvMinimal } from "lucide-react";
+import { ArrowUp, ExternalLink, ImageUpscale, Images, Loader2, RefreshCw, TvMinimal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { generateImage, type ImageResult } from "@/features/creative-console/creative-console-api";
 import { composerClassName, imageAspectRatios, imageResolutions, type CreativePanelProps, CompactModelSelect, CompactSelect, LoadingResult, WelcomeState } from "@/features/creative-console/shared";
 
-export function ImagePanel({ apiKey, model, modelOptions, onModelChange }: CreativePanelProps) {
+export function ImagePanel({ apiKey, model, modelOptions, onModelChange, onRework }: CreativePanelProps) {
   const { t } = useTranslation();
   const [prompt, setPrompt] = useState("");
   const [count, setCount] = useState("1");
@@ -43,7 +43,10 @@ export function ImagePanel({ apiKey, model, modelOptions, onModelChange }: Creat
                   <img src={image.url} alt={t("creativeConsole.generatedImageAlt", { index: index + 1 })} className="aspect-square w-full rounded-xl bg-muted object-contain" loading="lazy" />
                   <figcaption className="flex min-w-0 items-center justify-between gap-2 py-1.5">
                     <span className="truncate text-xs text-muted-foreground">{t("creativeConsole.imageNumber", { index: index + 1 })}</span>
-                    <Button variant="ghost" size="icon" asChild><a href={image.url} target="_blank" rel="noreferrer" aria-label={t("creativeConsole.open")}><ExternalLink /></a></Button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {onRework ? <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-[11px]" onClick={() => onRework(image.url)}><RefreshCw className="size-3.5" />{t("creativeConsole.rework")}</Button> : null}
+                      <Button variant="ghost" size="icon" asChild><a href={image.url} target="_blank" rel="noreferrer" aria-label={t("creativeConsole.open")}><ExternalLink /></a></Button>
+                    </div>
                   </figcaption>
                 </figure>
               ))}

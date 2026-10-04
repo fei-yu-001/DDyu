@@ -132,8 +132,8 @@ export async function editImage(input: {
       body: {
         model: input.model,
         prompt: input.prompt,
-        // 网关当前只接受 image.url（file_id 会返回 unsupported_parameter），
-        // 且该地址由上游抓取，因此必须是可公开读取的地址。
+        // 网关只接受 image.url（file_id 返回 unsupported_parameter），但该地址由网关服务端
+        // 代抓、再转存上游，因此公网地址与 data:image/...;base64 内联都可用。
         image: { url: input.imageURL },
         n: input.count,
         aspect_ratio: input.aspectRatio,
@@ -148,6 +148,53 @@ export async function editImage(input: {
   const images = readImages(payload);
   if (images.length === 0) throw new CreativeApiError(200, "The image response did not contain any images", "invalid_response");
   return images.map((image) => ({ ...image, url: resolveMediaURL(image.url) }));
+}
+
+// 图编输入接受 data:image/...;base64 内联：网关服务端会把它解码后转存上游，
+// 所以本机生成的图片不必先变成公网地址就能返工。上限是服务端 maxBodyBytes（32 MiB）
+// 扣除 base64 的 4/3 膨胀后的安全值。
+const maxInlineImageBytes = 16 << 20;
+
+export async function readImageAsDataURI(source: string | Blob): Promise<string> {
+  const blob = typeof source === "string" ? await fetchImageBlob(source) : source;
+  if (blob.size > maxInlineImageBytes) {
+    throw new CreativeApiError(413, `The image exceeds the ${maxInlineImageBytes >> 20} MiB inline limit`, "image_too_large");
+  }
+  const mimeType = blob.type.split(";")[0];
+  if (!mimeType.startsWith("image/")) {
+    throw new CreativeApiError(200, "The source is not an image", "invalid_image");
+  }
+  const base64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(new CreativeApiError(500, "Failed to read the image", "invalid_response"));
+    reader.readAsDataURL(blob);
+  });
+  if (!base64) throw new CreativeApiError(200, "The image is empty", "invalid_image");
+  return `data:${mimeType};base64,${base64}`;
+}
+
+async function fetchImageBlob(url: string): Promise<Blob> {
+  const response = await fetch(url, { credentials: "same-origin" });
+  if (!response.ok) {
+    throw new CreativeApiError(response.status, response.statusText || `HTTP ${response.status}`);
+  }
+  return response.blob();
+}
+
+// 图编底图的最终形态：同源（含网关自己的媒体地址）一律读成 Base64 内联，
+// 因为服务端抓取地址时带 SSRF 校验，读不到本机 HTTP 地址；公网地址则原样交给服务端。
+export async function resolveEditImageURL(value: string): Promise<string> {
+  const trimmed = value.trim();
+  if (trimmed.startsWith("data:")) return trimmed;
+  let target: URL;
+  try {
+    target = new URL(trimmed, window.location.origin);
+  } catch {
+    return trimmed;
+  }
+  if (target.origin !== window.location.origin) return trimmed;
+  return readImageAsDataURI(target.href);
 }
 
 export type ClientInputAsset = {

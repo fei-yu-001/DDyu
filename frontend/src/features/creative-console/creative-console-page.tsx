@@ -11,7 +11,7 @@ import { listClientModels, listLocalModels, type ClientModel } from "@/features/
 import { ImageEditPanel } from "@/features/creative-console/image-edit-panel";
 import { ImagePanel } from "@/features/creative-console/image-panel";
 import { VideoPanel } from "@/features/creative-console/video-panel";
-import { type CreativeMode, type CreativePanelProps, InlineError, RetryableError } from "@/features/creative-console/shared";
+import { type CreativeMode, type CreativePanelProps, type CreativeReworkSource, InlineError, RetryableError } from "@/features/creative-console/shared";
 import { PageHeader } from "@/shared/components/page-header";
 import { cn } from "@/shared/lib/cn";
 
@@ -51,6 +51,7 @@ export function CreativeConsolePage() {
   const [keyDraft, setKeyDraft] = useState("");
   const [keyEditing, setKeyEditing] = useState(false);
   const [selectedModels, setSelectedModels] = useState<Record<CreativeMode, string>>({ chat: "", image: "", image_edit: "", video: "" });
+  const [reworkSource, setReworkSource] = useState<CreativeReworkSource | null>(null);
   const [chatToolbarElement, setChatToolbarElement] = useState<HTMLDivElement | null>(null);
 
   // 模型列表直接走 /v1/models（客户端密钥鉴权），不再依赖管理端接口，
@@ -123,12 +124,20 @@ export function CreativeConsolePage() {
     }
   }
 
+  // 返工交接：图片页的产物直接成为图编页的底图，seq 自增让同一张图也能重复触发。
+  function startRework(imageURL: string): void {
+    setReworkSource((current) => ({ url: imageURL, seq: (current?.seq ?? 0) + 1 }));
+    setMode("image_edit");
+  }
+
   function panelProps(panelMode: CreativeMode): CreativePanelProps {
     return {
       apiKey,
       model: effectiveModels[panelMode],
       modelOptions: modelGroups[panelMode],
       onModelChange: (model) => setSelectedModels((current) => ({ ...current, [panelMode]: model })),
+      reworkSource: panelMode === "image_edit" && reworkSource ? reworkSource : undefined,
+      onRework: panelMode === "image" ? startRework : undefined,
     };
   }
 

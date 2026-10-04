@@ -11,11 +11,16 @@ import { cn } from "@/shared/lib/cn";
 
 export type CreativeMode = "chat" | "image" | "image_edit" | "video";
 
+/** 图片页交给图编页的底图。seq 自增用于对同一张图重复触发装载。 */
+export type CreativeReworkSource = { url: string; seq: number };
+
 export type CreativePanelProps = {
   apiKey: string;
   model: string;
   modelOptions: ClientModel[];
   onModelChange: (model: string) => void;
+  reworkSource?: CreativeReworkSource;
+  onRework?: (imageURL: string) => void;
 };
 
 export const imageAspectRatios = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"] as const;
