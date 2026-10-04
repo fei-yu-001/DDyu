@@ -38,6 +38,10 @@ var reasoningEffortSuffixes = []string{
 // applied by providerReasoningEffortOverrides:
 //   - grok-4.5: low/medium/high (reasoning cannot be disabled; no xhigh/max)
 //   - grok-4.6: low/medium/high/xhigh (xhigh is a real upstream effort; max stays guarded)
+//   - grok-4.7: low/medium/high (2026-09-29 free Build accounts only sync 4.7 +
+//     composer; without this entry 4.7 was "unknown = none-only", which
+//     stripped reasoning effort and skipped the quality hold entirely.
+//     xhigh not advertised until verified upstream.)
 //   - grok-4.3: none/low/medium/high
 //   - grok-4.20-multi-agent: low/medium/high/xhigh (effort controls agent count)
 //
@@ -45,6 +49,7 @@ var reasoningEffortSuffixes = []string{
 var grokReasoningCapabilities = map[string][]string{
 	"grok-4.5":                     {ReasoningEffortLow, ReasoningEffortMedium, ReasoningEffortHigh},
 	"grok-4.6":                     {ReasoningEffortLow, ReasoningEffortMedium, ReasoningEffortHigh, ReasoningEffortXHigh},
+	"grok-4.7":                     {ReasoningEffortLow, ReasoningEffortMedium, ReasoningEffortHigh},
 	"grok-4.3":                     {ReasoningEffortNone, ReasoningEffortLow, ReasoningEffortMedium, ReasoningEffortHigh},
 	"grok-build-0.1":               {ReasoningEffortNone},
 	"grok-4.20-0309-reasoning":     {ReasoningEffortLow, ReasoningEffortMedium, ReasoningEffortHigh},
@@ -53,6 +58,26 @@ var grokReasoningCapabilities = map[string][]string{
 	"grok-3-mini":                  {ReasoningEffortLow, ReasoningEffortMedium, ReasoningEffortHigh},
 	"grok-3-mini-fast":             {ReasoningEffortLow, ReasoningEffortMedium, ReasoningEffortHigh},
 	GrokComposer25Fast:             {ReasoningEffortNone},
+}
+
+// adaptiveReasoningModels reason on the first agent turn but routinely skip
+// reasoning on tool-result follow-ups (replaying one captured grok-4.7 CLI
+// turn on a single healthy account gave 0/89/0/0/0/97/0/137 reasoning tokens).
+// Zero reasoning after a tool result is therefore not a degradation signal.
+var adaptiveReasoningModels = map[string]struct{}{
+	"grok-4.7": {},
+}
+
+// HasAdaptiveReasoning reports whether a model may legitimately return zero
+// reasoning tokens on agent follow-up turns. Provider prefixes and effort
+// aliases are stripped.
+func HasAdaptiveReasoning(publicModel string) bool {
+	slug := externalModelSlug(publicModel)
+	if base, _, ok := parseReasoningModelAliasSlug(slug); ok {
+		slug = base
+	}
+	_, ok := adaptiveReasoningModels[strings.ToLower(slug)]
+	return ok
 }
 
 // IsGrokComposerModel reports whether value belongs to the Composer family.

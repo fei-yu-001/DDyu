@@ -101,11 +101,17 @@ func normalizeBuildRequestPayloadWithMetadata(payload map[string]json.RawMessage
 	if normalizeBuildReasoningEffortPayload(payload, model) {
 		changed = true
 	}
-	// grok-build 1.0.4 always requests a concise reasoning summary from its
+	// The Grok Build CLI always requests a concise reasoning summary from its
 	// Responses backend, even when it uses the model's default effort. Chat
 	// Completions has no separate summary parameter, so make that Build-specific
 	// compatibility contract explicit without changing native Responses,
 	// Console, or Web semantics.
+	//
+	// This keys off the request shape, not the advertised client version: it
+	// was first observed at 1.0.4 and still holds now that we send 1.0.13, so
+	// bumping RecommendedBuildClientVersion must not be read as licensing a
+	// change here. The version is only ever a header value (x-grok-client-version)
+	// — nothing in this package parses or branches on it.
 	if operation == conversation.OperationChat {
 		var reasoning map[string]json.RawMessage
 		if raw := payload["reasoning"]; !isEmptyJSON(raw) {

@@ -311,6 +311,27 @@ func (s *Service) AdminListImages(ctx context.Context, page, pageSize int, searc
 	return s.assets.ListMediaAssets(ctx, repository.MediaAssetListQuery{Page: mediaPageQuery(page, pageSize, search, repository.SortQuery{})})
 }
 
+// ListClientVideoJobs 返回指定客户端密钥名下的视频任务，与 ListClientImages 对称。
+// clientKeyID 为 0 时返回空结果而不是全量：归属未知必须按失败闭合处理。
+// 排序白名单比管理端少一个 account：账号名是站主号池信息，不面向客户端密钥暴露。
+func (s *Service) ListClientVideoJobs(ctx context.Context, clientKeyID uint64, page, pageSize int, search, status string, sort repository.SortQuery) ([]mediadomain.Job, int64, error) {
+	if clientKeyID == 0 {
+		return []mediadomain.Job{}, 0, nil
+	}
+	if s.jobs == nil {
+		return nil, 0, ErrMediaJobsUnavailable
+	}
+	status = strings.TrimSpace(status)
+	if !validMediaStatus(status) || !repository.IsValidSort(sort, "prompt", "model", "status", "progress", "spec", "createdAt", "completedAt") {
+		return nil, 0, ErrInvalidFilter
+	}
+	return s.jobs.ListMediaJobs(ctx, repository.MediaJobListQuery{
+		ClientKeyID: clientKeyID,
+		Page:        mediaPageQuery(page, pageSize, search, sort),
+		Filter:      repository.MediaJobListFilter{Status: status},
+	})
+}
+
 // AdminListVideoJobs 分页返回视频任务列表。
 func (s *Service) AdminListVideoJobs(ctx context.Context, page, pageSize int, search, status string, sort repository.SortQuery) ([]mediadomain.Job, int64, error) {
 	if s.jobs == nil {

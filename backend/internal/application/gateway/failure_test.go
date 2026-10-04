@@ -222,8 +222,10 @@ func TestNonAccountFailureFingerprintStopsAtLimit(t *testing.T) {
 		HTTPStatus: http.StatusGatewayTimeout, Code: "upstream_stream_idle_timeout",
 		Fingerprint: "upstream_stream_idle_timeout",
 	}
-	if shouldStopForNonAccountFingerprint(idleFingerprints, idle) {
-		t.Fatal("the first stream idle failure should allow one compensating account switch")
+	for i := 1; i < streamIdleFailureFingerprintLimit; i++ {
+		if shouldStopForNonAccountFingerprint(idleFingerprints, idle) {
+			t.Fatalf("stream idle failure %d should allow a compensating account switch", i)
+		}
 	}
 	if !shouldStopForNonAccountFingerprint(idleFingerprints, idle) {
 		t.Fatalf("stream idle failures should stop after %d attempts", streamIdleFailureFingerprintLimit)

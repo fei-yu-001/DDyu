@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Box, Heart, Image, KeyRound, Languages, LogIn, LogOut, Menu, Monitor, Moon, MoreHorizontal, Settings, Sparkles, Sun, User, Users, Video } from "lucide-react";
+import { Box, Heart, Image, KeyRound, Languages, ListPlus, LogIn, LogOut, Menu, Monitor, Moon, MoreHorizontal, Settings, Sparkles, Sun, User, Users, Video } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -31,6 +31,7 @@ const navigation: NavigationItem[] = [
   { href: "/gallery", label: "nav.gallery", icon: Image, adminOnly: true },
   { href: "/video-gallery", label: "nav.videoGallery", icon: Video, adminOnly: true },
   { href: "/accounts", label: "nav.accounts", icon: Users, adminOnly: true },
+  { href: "/accounts-import", label: "nav.accountImport", icon: ListPlus, adminOnly: true },
   { href: "/client-keys", label: "nav.clientKeys", icon: KeyRound, adminOnly: true },
   { href: "/models", label: "nav.models", icon: Box, adminOnly: true },
   { href: "/story", label: "nav.story", icon: Heart, adminOnly: true },

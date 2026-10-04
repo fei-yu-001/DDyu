@@ -11,7 +11,7 @@ import { MessageScroller, MessageScrollerButton, MessageScrollerContent, Message
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ChatMessageItem } from "@/features/creative-console/chat-message-item";
-import { createChatResponse, type ChatMessage, type ChatStreamSnapshot, type ReasoningEffort } from "@/features/creative-console/creative-console-api";
+import { createChatResponse, createLocalChatResponse, isLocalModel, type ChatMessage, type ChatStreamSnapshot, type ReasoningEffort } from "@/features/creative-console/creative-console-api";
 import { type ChatSession, type ConversationMessage, type PendingTruncateAction, createBlankChatSession, createChatSessionTitle, formatChatSessionTime, loadChatSessions, persistChatSessions, upsertChatSession } from "@/features/creative-console/chat-history";
 import { composerClassName, createCreativeCacheKey, createCreativeMessageId, currentTimestamp, type CreativePanelProps, CompactIconSelect, CompactModelSelect, WelcomeState, XSocialIcon } from "@/features/creative-console/shared";
 import { cn } from "@/shared/lib/cn";
@@ -150,6 +150,22 @@ export function ChatPanel({ apiKey, model, modelOptions, onModelChange, storageS
       const controller = new AbortController();
       requestControllerRef.current = controller;
       activeRequestSeqRef.current = request.requestSeq;
+      const onUpdate = (snapshot: ChatStreamSnapshot) => {
+        if (!isActiveRequest(request.requestSeq)) return;
+        streamSnapshotRef.current = snapshot;
+        renderStreamSnapshot(request.assistantMessageId, request.requestSeq);
+      };
+      // local: 前缀的模型走本机 grok CLI 直连通道（/v1/local-ai），
+      // 网关的 reasoning / web_search / prompt cache 参数对它无意义。
+      if (isLocalModel(request.model)) {
+        return createLocalChatResponse({
+          apiKey: request.apiKey,
+          model: request.model,
+          messages: request.messages,
+          signal: controller.signal,
+          onUpdate,
+        });
+      }
       return createChatResponse({
         apiKey: request.apiKey,
         model: request.model,
@@ -159,11 +175,7 @@ export function ChatPanel({ apiKey, model, modelOptions, onModelChange, storageS
         webSearch: request.webSearch,
         xSearch: request.xSearch,
         signal: controller.signal,
-        onUpdate: (snapshot) => {
-          if (!isActiveRequest(request.requestSeq)) return;
-          streamSnapshotRef.current = snapshot;
-          renderStreamSnapshot(request.assistantMessageId, request.requestSeq);
-        },
+        onUpdate,
       });
     },
     onSuccess: (result, request) => {

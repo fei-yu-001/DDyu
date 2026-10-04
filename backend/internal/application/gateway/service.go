@@ -94,9 +94,11 @@ func (p routingAttemptPolicy) hasNext(attempt int) bool {
 const nonAccountFailureFingerprintLimit = 16
 
 // Stream idle failures are commonly provider-wide rather than account-wide.
-// Allow one compensating account switch, then stop to prevent a silent
+// Allow two compensating account switches, then stop to prevent a silent
 // upstream from multiplying a long idle deadline across the whole pool.
-const streamIdleFailureFingerprintLimit = 2
+// 2026-09-19: 2 → 3。上游波动窗口内两枪全悬挂的实测概率 ~11%（八连 3 断），
+// 三枪把最终 504 率压到 ~4%，最坏耗时 3×60s 仍可接受。
+const streamIdleFailureFingerprintLimit = 3
 
 var freeQuotaUsagePattern = regexp.MustCompile(`(?i)tokens\s*\(actual/limit\)\s*:\s*([0-9]+)\s*/\s*([0-9]+)`)
 

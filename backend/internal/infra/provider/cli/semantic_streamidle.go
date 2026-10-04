@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	settingsdomain "github.com/chenyme/grok2api/backend/internal/domain/settings"
 	"github.com/chenyme/grok2api/backend/internal/pkg/neterror"
 )
 
@@ -53,12 +54,23 @@ type semanticIdleReadCloser struct {
 	closeErr  error
 }
 
+// buildFirstOutputGrace is a variable only so unit tests can use millisecond
+// deadlines; production always uses settingsdomain.BuildFirstOutputGrace.
+var buildFirstOutputGrace = settingsdomain.BuildFirstOutputGrace
+
 func wrapBuildSemanticIdle(body io.ReadCloser, idle time.Duration) io.ReadCloser {
+	return wrapBuildSemanticIdleWithGrace(body, idle, buildFirstOutputGrace)
+}
+
+// wrapBuildSemanticIdleWithGrace allows up to max(idle, firstOutputGrace) of
+// silence before the first generated delta (silent reasoning), then enforces
+// idle between deltas.
+func wrapBuildSemanticIdleWithGrace(body io.ReadCloser, idle, firstOutputGrace time.Duration) io.ReadCloser {
 	if body == nil || idle <= 0 {
 		return body
 	}
 	wrapper := &semanticIdleReadCloser{inner: body, idle: idle}
-	wrapper.timer = time.AfterFunc(idle, wrapper.timeout)
+	wrapper.timer = time.AfterFunc(max(idle, firstOutputGrace), wrapper.timeout)
 	return wrapper
 }
 
@@ -78,7 +90,9 @@ func (r *semanticIdleReadCloser) Read(buffer []byte) (int, error) {
 	n, err := r.inner.Read(buffer)
 
 	r.mu.Lock()
-	if n > 0 && !r.finished && r.detector.Observe(buffer[:n]) {
+	// Before the first delta the grace deadline stays armed: an empty reasoning
+	// item announcing silent thinking must not shrink it back to idle.
+	if n > 0 && !r.finished && r.detector.Observe(buffer[:n]) && r.detector.deltaSeen {
 		// A failed Stop means the deadline has already elapsed and its callback
 		// owns the outcome. Reset only while the prior deadline is still live.
 		if r.timer.Stop() {
@@ -130,6 +144,9 @@ type buildSSEActivityDetector struct {
 	eventBytes int
 	overLimit  bool
 	firstLine  bool
+	// deltaSeen latches once a non-empty generated delta or a non-reasoning
+	// output item arrives, i.e. visible generation has started.
+	deltaSeen bool
 }
 
 func (d *buildSSEActivityDetector) Observe(chunk []byte) bool {
@@ -209,11 +226,18 @@ func (d *buildSSEActivityDetector) finishEvent() bool {
 			}
 			if _, generatedDelta := buildGeneratedDeltaEvents[kind]; generatedDelta {
 				active = payload.Delta != ""
+				d.deltaSeen = d.deltaSeen || active
 			} else if kind == "response.output_item.added" || kind == "response.output_item.done" {
 				itemType := strings.TrimSpace(payload.Item.Type)
 				_, generatedItem := buildGeneratedOutputItemTypes[itemType]
 				active = generatedItem && (strings.TrimSpace(payload.Item.ID) != "" ||
 					strings.TrimSpace(payload.Item.CallID) != "" || strings.TrimSpace(payload.Item.Name) != "")
+				// A reasoning item added before thinking completes is the start of
+				// silent reasoning, not visible output; its done event (after the
+				// thinking) and every other item type count as output.
+				if active && (itemType != "reasoning" || kind == "response.output_item.done") {
+					d.deltaSeen = true
+				}
 			}
 		}
 	}

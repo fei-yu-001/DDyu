@@ -84,7 +84,7 @@ export function CompactModelSelect({ value, models, onChange }: { value: string;
       <SelectTrigger className="h-8 w-auto max-w-56 gap-1 border-0 bg-transparent px-2 shadow-none hover:bg-secondary/70 focus:bg-secondary/70 focus:ring-0" aria-label={t("creativeConsole.model")}>
         <SelectValue placeholder={models.length === 0 ? t("creativeConsole.noModels") : t("creativeConsole.selectModel")} />
       </SelectTrigger>
-      <SelectContent>{models.map((item) => <SelectItem key={item.id} value={item.id}>{item.id}</SelectItem>)}</SelectContent>
+      <SelectContent>{models.map((item) => <SelectItem key={item.id} value={item.id}>{item.label ?? item.id}</SelectItem>)}</SelectContent>
     </Select>
   );
 }

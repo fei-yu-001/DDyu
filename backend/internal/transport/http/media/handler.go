@@ -47,6 +47,7 @@ func (h *Handler) RegisterPublic(router *gin.Engine) {
 // RegisterClient 注册面向客户端密钥的作品列表，挂在已受 ClientAuth 保护的 /v1 组下。
 func (h *Handler) RegisterClient(router *gin.RouterGroup) {
 	router.GET("/media/images", h.listOwnImages)
+	router.GET("/media/videos", h.listOwnVideos)
 }
 
 // RegisterClientInputs 注册客户端密钥可用的临时输入端点（上传本地文件 / 从 URL 导入）。
@@ -215,6 +216,50 @@ func (h *Handler) listOwnImages(c *gin.Context) {
 			ID: a.ID, Kind: a.Kind, MimeType: a.MIMEType, SizeBytes: a.SizeBytes,
 			SHA256: a.SHA256, CreatedAt: a.CreatedAt.Format("2006-01-02T15:04:05Z"),
 			URL: h.service.PublicImageURL(a.ID),
+		})
+	}
+	response.Success(c, http.StatusOK, gin.H{"items": items, "page": page, "pageSize": pageSize, "total": total})
+}
+
+// listOwnVideos 返回当前客户端密钥名下的视频任务，与 listOwnImages 对称。
+// 账号名与密钥名是站主号池信息，不写入响应（DTO 字段留空）。
+func (h *Handler) listOwnVideos(c *gin.Context) {
+	value, exists := c.Get(middleware.ClientKey)
+	key, ok := value.(clientkeydomain.Key)
+	if !exists || !ok || key.ID == 0 {
+		response.Error(c, http.StatusUnauthorized, "invalid_api_key", "客户端 API Key 无效")
+		return
+	}
+	page, pageSize := parsePagination(c)
+	jobs, total, err := h.service.ListClientVideoJobs(c.Request.Context(), key.ID, page, pageSize, c.Query("search"), c.Query("status"), repository.SortQuery{Field: c.Query("sortBy"), Direction: repository.SortDirection(c.Query("sortOrder"))})
+	if errors.Is(err, mediaapp.ErrInvalidFilter) {
+		response.Error(c, http.StatusBadRequest, "invalidFilter", err.Error())
+		return
+	}
+	if err != nil {
+		response.Error(c, http.StatusInternalServerError, "mediaListVideosFailed", "读取视频任务列表失败")
+		return
+	}
+	items := make([]mediaJobDTO, 0, len(jobs))
+	for _, j := range jobs {
+		var completedAt *string
+		assetID := ""
+		if j.CompletedAt != nil {
+			formatted := j.CompletedAt.Format("2006-01-02T15:04:05Z")
+			completedAt = &formatted
+		}
+		if j.Status == "completed" {
+			assetID = j.ResultAssetID
+		}
+		assetURL := ""
+		if assetID != "" {
+			assetURL = h.service.PublicVideoURL(assetID)
+		}
+		items = append(items, mediaJobDTO{
+			ID: j.ID, Model: j.Model, Prompt: j.Prompt, Status: string(j.Status),
+			Progress: j.Progress, Seconds: j.Seconds, Size: j.Size, Quality: j.Quality,
+			CreatedAt:   j.CreatedAt.Format("2006-01-02T15:04:05Z"),
+			CompletedAt: completedAt, ErrorMessage: j.ErrorMessage, AssetID: assetID, URL: assetURL,
 		})
 	}
 	response.Success(c, http.StatusOK, gin.H{"items": items, "page": page, "pageSize": pageSize, "total": total})

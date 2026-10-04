@@ -363,10 +363,14 @@ func (r *MediaJobRepository) DeleteMediaJob(ctx context.Context, id string) erro
 }
 
 // ListMediaJobs 通过固定搜索字段和排序白名单返回稳定分页结果。
+// ClientKeyID 非 0 时只返回该密钥名下的任务，实现「各看各的」视频作品列表。
 func (r *MediaJobRepository) ListMediaJobs(ctx context.Context, input repository.MediaJobListQuery) ([]media.Job, int64, error) {
 	query := r.db.db.WithContext(ctx).Model(&mediaJobModel{})
 	if input.Filter.Status != "" {
 		query = query.Where("status = ?", input.Filter.Status)
+	}
+	if input.ClientKeyID != 0 {
+		query = query.Where("client_key_id = ?", input.ClientKeyID)
 	}
 	if search := strings.TrimSpace(input.Page.Search); search != "" {
 		pattern := "%" + strings.ToLower(search) + "%"

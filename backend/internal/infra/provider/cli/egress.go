@@ -81,6 +81,9 @@ func (t *egressTransport) withStreamIdleContext(request *http.Request) *http.Req
 	if idle <= 0 {
 		return request
 	}
+	// Raw bytes cannot tell silent reasoning from a dead socket, so this layer
+	// is only the backstop; wrapBuildSemanticIdle enforces idle between deltas.
+	idle = max(idle, buildFirstOutputGrace)
 	ctx, cancel := context.WithCancelCause(request.Context())
 	return request.Clone(withIdleCancel(ctx, idle, cancel))
 }

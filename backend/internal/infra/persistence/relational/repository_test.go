@@ -505,6 +505,10 @@ func TestFreshSchemaContract(t *testing.T) {
 	assertTableColumns(t, database, "web_account_profiles", []string{"account_id", "tier", "synced_at", "nsfw_enabled_at"}, nil)
 	assertTableColumns(t, database, "admin_sessions", nil, []string{"revoked_at"})
 	assertTableColumns(t, database, "account_model_capabilities", []string{"account_id", "upstream_model"}, []string{"provider", "synced_at"})
+	// checked_at is what the stale window is measured from, and exempt is the
+	// manual override the whole fail-open rule hangs on. Neither may be dropped
+	// by a migration without someone noticing the gate silently changing meaning.
+	assertTableColumns(t, database, "account_iq_probes", []string{"account_id", "verdict", "score", "attempts", "model", "answer_tail", "last_request_id", "checked_at", "next_check_at", "exempt", "updated_at"}, nil)
 	assertTableColumns(t, database, "request_audits", []string{"media_input_images", "media_output_images", "media_output_seconds", "first_token_ms"}, nil)
 	assertTableColumns(t, database, "response_ownership", []string{"response_id", "account_id", "client_key_id", "model_route_id", "provider", "prompt_cache_key", "reasoning_replay_key", "expires_at"}, []string{"parent_response_id"})
 	assertTableColumns(t, database, "media_assets", []string{"expires_at"}, nil)

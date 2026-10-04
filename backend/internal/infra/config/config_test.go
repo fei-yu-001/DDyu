@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -279,19 +280,89 @@ func TestBuildResponseHeaderTimeoutIsRuntimeOnly(t *testing.T) {
 	}
 }
 
+// upstreamMinimumBuildClientVersion is the oldest Grok CLI xAI still serves.
+// Anything below it gets HTTP 426, and gets its output quality quietly reduced
+// first — the failure mode that made healthy accounts look degraded.
+const upstreamMinimumBuildClientVersion = "1.0.13"
+
 func TestDefaultGrokBuildClientVersionMatchesLocalBaseline(t *testing.T) {
 	build := defaultConfig().Provider.Build
-	if RecommendedBuildClientVersion != "1.0.4" {
-		t.Fatalf("recommended clientVersion = %q", RecommendedBuildClientVersion)
+	if compareBuildClientVersions(RecommendedBuildClientVersion, upstreamMinimumBuildClientVersion) < 0 {
+		t.Fatalf("recommended clientVersion %q is below the upstream floor %q", RecommendedBuildClientVersion, upstreamMinimumBuildClientVersion)
 	}
 	if build.ClientVersion != RecommendedBuildClientVersion {
 		t.Fatalf("clientVersion = %q", build.ClientVersion)
 	}
-	if RecommendedBuildUserAgent != "grok-shell/1.0.4 (linux; x86_64)" {
+	// The user agent embeds the version, so a stale UA would reintroduce the
+	// exact failure the constant exists to prevent — and a UA is a separate
+	// settings field, so it can drift independently.
+	if RecommendedBuildUserAgent != "grok-shell/"+RecommendedBuildClientVersion+" (linux; x86_64)" {
 		t.Fatalf("recommended userAgent = %q", RecommendedBuildUserAgent)
 	}
 	if build.UserAgent != RecommendedBuildUserAgent {
 		t.Fatalf("userAgent = %q", build.UserAgent)
+	}
+}
+
+// compareBuildClientVersions orders dotted numeric versions. It exists so the
+// floor assertion above cannot silently pass on a malformed or shorter string.
+//
+// It is deliberately not semver: a pre-release like "1.0.13-rc1" sorts low
+// because "13-rc1" fails to parse, not because a pre-release is understood to
+// precede its release. For a minimum-version check that is the safe direction
+// either way — an unparseable constant can never read as "new enough".
+func compareBuildClientVersions(a, b string) int {
+	parse := func(value string) []int {
+		parts := strings.Split(value, ".")
+		out := make([]int, 0, len(parts))
+		for _, part := range parts {
+			n, err := strconv.Atoi(part)
+			if err != nil {
+				return []int{-1}
+			}
+			out = append(out, n)
+		}
+		return out
+	}
+	left, right := parse(a), parse(b)
+	for i := 0; i < len(left) || i < len(right); i++ {
+		l, r := 0, 0
+		if i < len(left) {
+			l = left[i]
+		}
+		if i < len(right) {
+			r = right[i]
+		}
+		if l != r {
+			if l < r {
+				return -1
+			}
+			return 1
+		}
+	}
+	return 0
+}
+
+func TestCompareBuildClientVersionsOrdersNumerically(t *testing.T) {
+	cases := []struct {
+		a, b string
+		want int
+	}{
+		{"1.0.13", "1.0.13", 0},
+		{"1.0.14", "1.0.13", 1},
+		{"1.0.4", "1.0.13", -1}, // the exact regression this guards
+		{"2.0.0", "1.9.9", 1},
+		{"1.0", "1.0.0", 0}, // a missing trailing zero is the same version
+		{"1.0.1", "1.0", 1},
+		{"1.10.0", "1.9.0", 1}, // numeric, not lexicographic: 10 > 9
+		{"1.0.13", "abc", 1},   // malformed sorts below a real version
+		{"", "0", -1},
+		{"1.0.13-rc1", "1.0.13", -1}, // see note below
+	}
+	for _, c := range cases {
+		if got := compareBuildClientVersions(c.a, c.b); got != c.want {
+			t.Errorf("compare(%q, %q) = %d, want %d", c.a, c.b, got, c.want)
+		}
 	}
 }
 

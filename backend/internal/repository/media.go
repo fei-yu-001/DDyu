@@ -20,10 +20,12 @@ type MediaJobListFilter struct {
 	Status string
 }
 
-// MediaJobListQuery 表示管理端视频任务列表的查询条件。
+// MediaJobListQuery 表示视频任务列表的查询条件。
 type MediaJobListQuery struct {
 	Page   PageQuery
 	Filter MediaJobListFilter
+	// ClientKeyID 非 0 时只返回该客户端密钥名下的任务；0 表示不限（管理员视图）。
+	ClientKeyID uint64
 }
 
 // MediaAssetStats 表示媒体资源的聚合统计结果。

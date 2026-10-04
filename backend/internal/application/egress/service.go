@@ -51,6 +51,11 @@ type QualityProbeInput struct {
 	MatchMode       string
 	RequireThinking bool
 	MaxOutputTokens int
+	// ToolCall switches the probe to agent mode: the request declares one
+	// function tool and the verdict is whether the model actually calls it
+	// with the expected argument. This is the Grok CLI failure shape
+	// (degraded accounts answer in prose instead of calling tools).
+	ToolCall bool
 }
 
 type QualityProbeResult struct {
@@ -70,6 +75,13 @@ type QualityProbeResult struct {
 	ExpectedMatched       bool
 	ThinkingRequired      bool
 	ResponseSHA256        string
+	// AnswerTail is the last non-empty visible line (≤120 runes), exposed to
+	// administrators only so expected-text mismatches can be diagnosed.
+	AnswerTail      string
+	ToolCallMode    bool
+	ToolCalled      bool
+	ToolName        string
+	ToolArgsMatched bool
 }
 
 type QualityProber interface {
@@ -198,12 +210,18 @@ func (s *Service) ProbeQuality(ctx context.Context, nodeID uint64, input Quality
 		return QualityProbeResult{}, fmt.Errorf("%w: 质量探测仅支持已配置代理的 grok_build 节点", ErrInvalidInput)
 	}
 	if input.AccountID != 0 {
-		if !s.accountBoundProxy(node) || s.qualityLeases == nil {
+		if s.qualityLeases == nil {
 			return QualityProbeResult{}, fmt.Errorf("%w: 账号定向探测仅支持按账号派生代理的节点", ErrInvalidInput)
 		}
 		credential, loadErr := s.qualityLeases.Get(ctx, input.AccountID)
 		if loadErr != nil || credential.Provider != accountdomain.ProviderBuild || !credential.Enabled || credential.AuthStatus != accountdomain.AuthStatusActive || !qualityLeaseCredentialMayUseNode(credential, nodeID) {
 			return QualityProbeResult{}, ErrQualityProbeNoAccount
+		}
+		// A shared (non account-derived) proxy node only accepts accounts that are
+		// explicitly bound to it, so the probe still measures that account's
+		// real path rather than dragging an unbound account onto a foreign node.
+		if !s.accountBoundProxy(node) && credential.EgressNodeID != nodeID {
+			return QualityProbeResult{}, fmt.Errorf("%w: 共享代理节点只能探测绑定到该节点的账号", ErrInvalidInput)
 		}
 	}
 	s.mu.RLock()

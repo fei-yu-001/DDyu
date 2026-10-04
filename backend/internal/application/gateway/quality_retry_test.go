@@ -1165,6 +1165,33 @@ func TestQualityPeekAbortErrorPrefersIdleCause(t *testing.T) {
 	}
 }
 
+func TestShouldHoldQualityStreamSkipsAdaptiveReasoningToolFollowUps(t *testing.T) {
+	t.Parallel()
+	cfg := QualityRetryRuntime{Enabled: true, MaxAttempts: 2, MinOutputTokens: 32}
+	route := modeldomain.Route{Provider: accountdomain.ProviderBuild, UpstreamModel: "grok-4.7", PublicID: "grok-4.7"}
+	first := Input{Streaming: true, PublicModel: "grok-4.7", Body: []byte(`{"input":[{"type":"message","role":"user","content":"hi"}]}`)}
+	if !shouldHoldQualityStream(first, nil, route, audit.OperationResponses, cfg) {
+		t.Fatal("first grok-4.7 turn must stay guarded")
+	}
+	for name, body := range map[string]string{
+		"responses tool output": `{"input":[{"type":"message","role":"user","content":"hi"},{"type":"function_call","call_id":"c","name":"f","arguments":"{}"},{"type":"function_call_output","call_id":"c","output":"x"}]}`,
+		"previous response id":  `{"previous_response_id":"resp_1","input":"next"}`,
+		"chat tool message":     `{"messages":[{"role":"user","content":"hi"},{"role":"tool","tool_call_id":"c","content":"x"}]}`,
+		"messages tool result":  `{"messages":[{"role":"user","content":[{"type":"tool_result","tool_use_id":"c","content":"x"}]}]}`,
+	} {
+		followUp := first
+		followUp.Body = []byte(body)
+		if shouldHoldQualityStream(followUp, nil, route, audit.OperationResponses, cfg) {
+			t.Fatalf("%s: grok-4.7 tool follow-up must not hold", name)
+		}
+	}
+	nonAdaptive := modeldomain.Route{Provider: accountdomain.ProviderBuild, UpstreamModel: "grok-4.6", PublicID: "grok-4.6"}
+	followUp := Input{Streaming: true, PublicModel: "grok-4.6", Body: []byte(`{"input":[{"type":"function_call_output","call_id":"c","output":"x"}]}`)}
+	if !shouldHoldQualityStream(followUp, nil, nonAdaptive, audit.OperationResponses, cfg) {
+		t.Fatal("grok-4.6 tool follow-up must still hold")
+	}
+}
+
 func TestShouldHoldQualityStreamGates(t *testing.T) {
 	t.Parallel()
 	cfg := QualityRetryRuntime{Enabled: true, MaxAttempts: 2, MinOutputTokens: 32}

@@ -256,6 +256,25 @@ type accountEgressLeaseBlockModel struct {
 
 func (accountEgressLeaseBlockModel) TableName() string { return "account_egress_lease_blocks" }
 
+// accountIQProbeModel 是账号的「智商检测」结论。结论与证据分列保存，管理员
+// 才能复核一次误判；Exempt 是人工豁免，永远优先于结论。
+type accountIQProbeModel struct {
+	AccountID     uint64    `gorm:"primaryKey"`
+	Verdict       string    `gorm:"size:16;not null;check:chk_account_iq_probes_verdict,verdict IN ('pass','fail','unknown')"`
+	Score         float64   `gorm:"not null;check:chk_account_iq_probes_score,score >= 0 AND score <= 1"`
+	Attempts      int       `gorm:"not null;default:0;check:chk_account_iq_probes_attempts,attempts BETWEEN 0 AND 5"`
+	Model         string    `gorm:"size:255;check:chk_account_iq_probes_model,length(model) <= 255"`
+	AnswerTail    string    `gorm:"size:512;check:chk_account_iq_probes_answer_tail,length(answer_tail) <= 512"`
+	LastRequestID string    `gorm:"size:64;check:chk_account_iq_probes_request,length(last_request_id) <= 64"`
+	CheckedAt     time.Time `gorm:"not null"`
+	NextCheckAt   time.Time `gorm:"not null"`
+	Exempt        bool      `gorm:"not null;default:false"`
+	UpdatedAt     time.Time `gorm:"not null"`
+	Account       *accountModel `gorm:"foreignKey:AccountID;references:ID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
+}
+
+func (accountIQProbeModel) TableName() string { return "account_iq_probes" }
+
 type clientKeyModel struct {
 	ID                    uint64  `gorm:"primaryKey;autoIncrement"`
 	Name                  string  `gorm:"size:160;not null;check:chk_client_keys_name,length(trim(name)) BETWEEN 1 AND 160"`

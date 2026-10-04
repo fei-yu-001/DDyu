@@ -34,6 +34,13 @@ type qualityProbeChatEvent struct {
 			Reasoning        string `json:"reasoning"`
 			ReasoningContent string `json:"reasoning_content"`
 			ThinkingContent  string `json:"thinking_content"`
+			ToolCalls        []struct {
+				Index    int `json:"index"`
+				Function struct {
+					Name      string `json:"name"`
+					Arguments string `json:"arguments"`
+				} `json:"function"`
+			} `json:"tool_calls"`
 		} `json:"delta"`
 	} `json:"choices"`
 	Usage *struct {
@@ -59,13 +66,25 @@ func (s *Service) ProbeEgressQuality(ctx context.Context, nodeID uint64, input e
 		return egressapp.QualityProbeResult{}, err
 	}
 	requestID := "quality_" + requestIDPart
-	body, err := json.Marshal(map[string]any{
+	payload := map[string]any{
 		"model":          input.Model,
 		"messages":       []map[string]string{{"role": "user", "content": input.Prompt}},
 		"stream":         true,
 		"stream_options": map[string]bool{"include_usage": true},
 		"max_tokens":     input.MaxOutputTokens,
-	})
+	}
+	if input.ToolCall {
+		payload["messages"] = []map[string]string{
+			{"role": "system", "content": QualityToolProbeSystem},
+			{"role": "user", "content": QualityToolProbePrompt},
+		}
+		payload["tools"] = qualityToolProbeTools()
+		payload["tool_choice"] = "auto"
+		if input.MaxOutputTokens < QualityToolProbeMinOutputTokens {
+			payload["max_tokens"] = QualityToolProbeMinOutputTokens
+		}
+	}
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return egressapp.QualityProbeResult{}, err
 	}
@@ -97,6 +116,7 @@ func (s *Service) ProbeEgressQuality(ctx context.Context, nodeID uint64, input e
 
 	var firstGeneratedAt time.Time
 	var visible strings.Builder
+	tools := qualityToolProbeCalls{}
 	chunkCount := 0
 	totalBytes := 0
 	terminal := false
@@ -155,6 +175,15 @@ func (s *Service) ProbeEgressQuality(ctx context.Context, nodeID uint64, input e
 				visible.WriteString(delta.Content)
 				chunkCount++
 			}
+			for _, call := range delta.ToolCalls {
+				if firstGeneratedAt.IsZero() {
+					firstGeneratedAt = time.Now()
+					if result.MarkFirstToken != nil {
+						result.MarkFirstToken()
+					}
+				}
+				tools.add(call.Index, call.Function.Name, call.Function.Arguments)
+			}
 		}
 	}
 	if err := scanner.Err(); err != nil {
@@ -191,13 +220,100 @@ func (s *Service) ProbeEgressQuality(ctx context.Context, nodeID uint64, input e
 		outputTokensPerSecond = qualityProbeOutputTokensPerSecond(usage.OutputTokens, usage.ReasoningTokens, durationMS, firstTokenMS)
 	}
 	digest := sha256.Sum256([]byte(text))
-	return egressapp.QualityProbeResult{
+	probe := egressapp.QualityProbeResult{
 		RequestID: requestID, NodeID: nodeID, Model: input.Model, StatusCode: result.StatusCode,
 		FirstTokenMS: firstTokenMS, DurationMS: durationMS, GenerationMS: generationMS,
 		ChunkCount: chunkCount, OutputTokens: usage.OutputTokens, ReasoningTokens: usage.ReasoningTokens,
 		VisibleTokens: visibleTokens, VisibleCharacters: visibleCharacters, OutputTokensPerSecond: outputTokensPerSecond,
 		ExpectedMatched: egressapp.MatchExpected(text, input.Expected, input.MatchMode), ResponseSHA256: hex.EncodeToString(digest[:]),
-	}, nil
+		AnswerTail: qualityProbeAnswerTail(text),
+	}
+	if input.ToolCall {
+		name, matched := tools.verdict()
+		probe.ToolCallMode = true
+		probe.ToolCalled = name != ""
+		probe.ToolName = name
+		probe.ToolArgsMatched = matched
+		// In tool mode "expected" means: called the declared tool with the
+		// exact path. A prose answer is the degraded shape even if it guesses.
+		probe.ExpectedMatched = matched
+	}
+	return probe, nil
+}
+
+// QualityToolProbeSystem/QualityToolProbePrompt mimic a Grok CLI agent turn:
+// the answer is only obtainable through the declared tool, and the path is
+// fixed so the argument can be verified. Keep it natural — imperative
+// "call the tool, don't answer in text" wording makes healthy grok-4.7
+// accounts narrate the call as text ~half the time, which reads as degraded.
+const (
+	QualityToolProbeSystem          = "You are a coding agent working in the user's repository. Use tools to inspect files."
+	QualityToolProbePrompt          = "What number is in probe/secret.txt?"
+	QualityToolProbePath            = "probe/secret.txt"
+	QualityToolProbeName            = "read_file"
+	QualityToolProbeMinOutputTokens = 1024
+)
+
+func qualityToolProbeTools() []any {
+	return []any{map[string]any{
+		"type": "function",
+		"function": map[string]any{
+			"name":        QualityToolProbeName,
+			"description": "Read a UTF-8 text file from the workspace and return its contents.",
+			"parameters": map[string]any{
+				"type":                 "object",
+				"properties":           map[string]any{"path": map[string]any{"type": "string", "description": "Workspace-relative file path."}},
+				"required":             []string{"path"},
+				"additionalProperties": false,
+			},
+		},
+	}}
+}
+
+// qualityToolProbeCalls accumulates streamed chat tool_call deltas by index.
+type qualityToolProbeCalls struct {
+	names map[int]string
+	args  map[int]*strings.Builder
+}
+
+func (c *qualityToolProbeCalls) add(index int, name, arguments string) {
+	if c.names == nil {
+		c.names = map[int]string{}
+		c.args = map[int]*strings.Builder{}
+	}
+	if name != "" {
+		c.names[index] = name
+	}
+	if c.args[index] == nil {
+		c.args[index] = &strings.Builder{}
+	}
+	c.args[index].WriteString(arguments)
+}
+
+// verdict returns the first called tool name and whether any call was the
+// expected read_file with the expected path.
+func (c *qualityToolProbeCalls) verdict() (string, bool) {
+	first := ""
+	firstIndex := -1
+	matched := false
+	for index, name := range c.names {
+		if firstIndex < 0 || index < firstIndex {
+			first, firstIndex = name, index
+		}
+		if name != QualityToolProbeName {
+			continue
+		}
+		var args struct {
+			Path string `json:"path"`
+		}
+		if builder := c.args[index]; builder != nil && json.Unmarshal([]byte(builder.String()), &args) == nil {
+			path := strings.TrimPrefix(strings.ReplaceAll(strings.TrimSpace(args.Path), "\\", "/"), "./")
+			if path == QualityToolProbePath {
+				matched = true
+			}
+		}
+	}
+	return first, matched
 }
 
 func qualityProbeBuildPublicModel(value string) (string, bool) {
@@ -209,6 +325,19 @@ func normalizeQualityProbeRequestError(err error) error {
 		return egressapp.ErrQualityProbeNoAccount
 	}
 	return err
+}
+
+func qualityProbeAnswerTail(text string) string {
+	lines := strings.Split(strings.TrimSpace(text), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if line := strings.TrimSpace(lines[i]); line != "" {
+			if runes := []rune(line); len(runes) > 120 {
+				return string(runes[:120])
+			}
+			return line
+		}
+	}
+	return ""
 }
 
 func qualityProbeOutputTokensPerSecond(outputTokens, reasoningTokens, durationMS, firstTokenMS int64) float64 {

@@ -202,7 +202,35 @@ export async function importClientInput(apiKey: string, url: string): Promise<Cl
 export type ClientModel = {
   id: string;
   capability: string;
+  /** 选项展示名；缺省用 id。本地模型用「xxx（本地）」与账号池模型区分。 */
+  label?: string;
 };
+
+// 本地 AI 通道模型带 local: 前缀，避免与账号池模型同名冲突。
+export const LOCAL_MODEL_PREFIX = "local:";
+
+export function isLocalModel(modelId: string): boolean {
+  return modelId.startsWith(LOCAL_MODEL_PREFIX);
+}
+
+// listLocalModels 列出本机 grok CLI 直连通道（/v1/local-ai）可用的模型。
+// 通道未启用（404）或后端未登录（503）时静默返回空列表——本地 AI 是可选能力，
+// 不应在创意工坊顶栏报错打扰账号池用户。
+export async function listLocalModels(input: { apiKey: string; signal?: AbortSignal }): Promise<ClientModel[]> {
+  try {
+    const payload = await publicApiRequest(input.apiKey, "/local-ai/models", { method: "GET" });
+    if (!isRecord(payload) || !Array.isArray(payload.data)) return [];
+    return payload.data.flatMap((item) => {
+      if (!isRecord(item) || typeof item.id !== "string") return [];
+      const id = item.id.trim();
+      if (!id) return [];
+      return [{ id: `${LOCAL_MODEL_PREFIX}${id}`, capability: "chat", label: `${id}（本地）` }];
+    });
+  } catch (error) {
+    if (error instanceof CreativeApiError && (error.status === 404 || error.status === 503)) return [];
+    throw error;
+  }
+}
 
 // listClientModels 列出当前客户端密钥可用的模型。走 /v1/models（OpenAI 兼容形状），
 // 不依赖管理端接口，因此创意工坊不需要管理员登录态。
@@ -487,6 +515,80 @@ async function publicResponsesStream(apiKey: string, body: Record<string, unknow
   }
   if (buffer.trim()) consume(buffer);
   if (!text.trim() && !reasoning.trim() && tools.size === 0) throw new CreativeApiError(response.status, "The Responses API did not return any displayable output", "invalid_response");
+  return snapshot();
+}
+
+// createLocalChatResponse 走 /v1/local-ai/chat/completions（OpenAI 兼容 SSE），
+// 服务端在部署机上以 headless 模式运行 grok CLI。reasoning/搜索等网关专属参数不适用。
+export async function createLocalChatResponse(input: {
+  apiKey: string;
+  model: string;
+  messages: ChatMessage[];
+  onUpdate?: (snapshot: ChatStreamSnapshot) => void;
+  signal?: AbortSignal;
+}): Promise<ChatResponseResult> {
+  const response = await fetch("/v1/local-ai/chat/completions", {
+    method: "POST",
+    headers: new Headers({ Accept: "text/event-stream", Authorization: `Bearer ${input.apiKey}`, "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      model: input.model.slice(LOCAL_MODEL_PREFIX.length),
+      messages: input.messages,
+      stream: true,
+    }),
+    signal: input.signal,
+  });
+  if (!response.ok) {
+    const responseText = await response.text();
+    const payload = parseJSON(responseText);
+    const error = readError(payload);
+    throw new CreativeApiError(response.status, error.message ?? (responseText.trim() || response.statusText || `HTTP ${response.status}`), error.code);
+  }
+  if (!response.body) throw new CreativeApiError(response.status, "The local AI stream was empty", "invalid_response");
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text = "";
+  let reasoning = "";
+  let streamError: string | null = null;
+  const snapshot = (): ChatStreamSnapshot => ({ text, reasoning, tools: [] });
+  const emit = () => input.onUpdate?.(snapshot());
+  const consume = (block: string) => {
+    const data = block.split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
+    if (!data || data === "[DONE]") return;
+    const payload = parseJSON(data);
+    if (!isRecord(payload)) return;
+    if (isRecord(payload.error) && typeof payload.error.message === "string") {
+      streamError = payload.error.message;
+      return;
+    }
+    const firstChoice = Array.isArray(payload.choices) ? payload.choices[0] : undefined;
+    const delta = isRecord(firstChoice) ? firstChoice.delta : undefined;
+    if (!isRecord(delta)) return;
+    if (typeof delta.content === "string" && delta.content) {
+      text += delta.content;
+      emit();
+    }
+    if (typeof delta.reasoning_content === "string" && delta.reasoning_content) {
+      reasoning += delta.reasoning_content;
+      emit();
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    buffer = (buffer + decoder.decode(value, { stream: !done })).replaceAll("\r\n", "\n");
+    let boundary = buffer.indexOf("\n\n");
+    while (boundary >= 0) {
+      consume(buffer.slice(0, boundary));
+      buffer = buffer.slice(boundary + 2);
+      boundary = buffer.indexOf("\n\n");
+    }
+    if (done) break;
+  }
+  if (buffer.trim()) consume(buffer);
+  if (streamError) throw new CreativeApiError(200, streamError, "local_ai_failed");
+  if (!text.trim() && !reasoning.trim()) throw new CreativeApiError(200, "The local AI did not return any displayable output", "invalid_response");
   return snapshot();
 }
 

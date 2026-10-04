@@ -464,12 +464,29 @@ func (h *Handler) testQualityGuardNode(c *gin.Context) {
 	var request struct {
 		ProfileID string `json:"profileId"`
 		AccountID string `json:"accountId"`
+		// Mode "tool" probes function calling (Grok CLI agent loop) instead of
+		// the profile's plain-text answer check.
+		Mode string `json:"mode"`
+		// Model optionally overrides the probe model (Build models only; the
+		// service rejects anything else).
+		Model string `json:"model"`
 	}
 	_ = c.ShouldBindJSON(&request)
 	input, err := h.resolveProbeInput(strings.TrimSpace(request.ProfileID))
 	if err != nil {
 		response.Error(c, http.StatusBadRequest, "invalidRequest", err.Error())
 		return
+	}
+	switch strings.ToLower(strings.TrimSpace(request.Mode)) {
+	case "", "text":
+	case "tool":
+		input.ToolCall = true
+	default:
+		response.Error(c, http.StatusBadRequest, "invalidRequest", "mode 仅支持 text / tool")
+		return
+	}
+	if model := strings.TrimSpace(request.Model); model != "" {
+		input.Model = model
 	}
 	if strings.TrimSpace(input.Prompt) == "" {
 		response.Error(c, http.StatusServiceUnavailable, "qualityGuardUnavailable", "质量守护配置暂不可用")
@@ -497,7 +514,9 @@ func (h *Handler) testQualityGuardNode(c *gin.Context) {
 		"outputTokensPerSecond":  value.OutputTokensPerSecond,
 		"visibleTokensPerSecond": value.OutputTokensPerSecond, "expectedMatched": value.ExpectedMatched,
 		"thinkingRequired": value.ThinkingRequired,
-		"responseSha256":   value.ResponseSHA256,
+		"responseSha256":   value.ResponseSHA256, "answerTail": value.AnswerTail,
+		"toolCallMode": value.ToolCallMode, "toolCalled": value.ToolCalled,
+		"toolName": value.ToolName, "toolArgsMatched": value.ToolArgsMatched,
 	})
 }
 

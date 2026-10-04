@@ -10,6 +10,12 @@ const (
 	DefaultBuildStreamIdleTimeout = 2 * time.Minute
 	MinBuildStreamIdleTimeout     = 30 * time.Second
 	MaxBuildStreamIdleTimeout     = 10 * time.Minute
+	// BuildFirstOutputGrace bounds the silence before a Build stream emits its
+	// first generated delta. grok-4.7 thinks silently (encrypted reasoning, no
+	// deltas) for 50–135s on hard prompts; the mid-stream idle timeout (60s in
+	// production) killed and retried those into 504s. Once output starts, the
+	// normal StreamIdleTimeout applies again.
+	BuildFirstOutputGrace = 5 * time.Minute
 
 	DefaultWebStreamIdleTimeout     = 90 * time.Second
 	DefaultConsoleStreamIdleTimeout = 2 * time.Minute

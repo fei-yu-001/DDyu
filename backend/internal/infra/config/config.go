@@ -29,7 +29,15 @@ const (
 	ClearanceModeOnDemand         = "on_demand"
 	DefaultStatsigSignerURL       = "https://grok.wodf.de/sign"
 	DefaultFlareSolverrURL        = "http://flaresolverr:8191"
-	RecommendedBuildClientVersion = "1.0.4"
+	// RecommendedBuildClientVersion must track the minimum version upstream
+	// accepts. xAI raised the Grok CLI floor to 1.0.13 and answers older clients
+	// with HTTP 426 — after first silently degrading their output quality, which
+	// is what made accounts look "降智" when they were fine. Nothing in the
+	// gateway needs a floor this high; it is simply the newest CLI we know
+	// upstream serves. Note that a live install overrides this through
+	// `runtime_settings` in the database, so this only governs new databases and
+	// any "restore recommended values" action in the settings page.
+	RecommendedBuildClientVersion = "1.0.13"
 	RecommendedBuildUserAgent     = "grok-shell/" + RecommendedBuildClientVersion + " (linux; x86_64)"
 
 	maxServerBodyBytes     = 256 << 20
@@ -68,8 +76,31 @@ type Config struct {
 	Routing           RoutingConfig           `yaml:"routing"`
 	Audit             AuditConfig             `yaml:"audit"`
 	QualityGuard      QualityGuardConfig      `yaml:"qualityGuard"`
+	LocalAI           LocalAIConfig           `yaml:"localAI"`
 	ClientKeyDefaults ClientKeyDefaultsConfig `yaml:"clientKeyDefaults"`
 	Accounts          AccountsConfig          `yaml:"-"`
+	// IQ 是智商检测门槛。它必须能写进 config.yaml：Accounts 整块是 yaml:"-"（走热加载
+	// 设置服务），而这道门槛刻意不做成运行期可调 —— 改它需要重启。
+	IQ IQConfig `yaml:"iq"`
+}
+
+// LocalAIConfig 控制本机 Grok CLI 直连通道（创意工坊「本地 AI」）。
+// 通道以 headless 模式包装本机 grok CLI 为 OpenAI 兼容端点，与账号池完全隔离：
+// 不消耗账号配额，不经过 egress / 审计 / 质量守护。CLI 未登录时端点返回明确错误。
+type LocalAIConfig struct {
+	Enabled bool `yaml:"enabled"`
+	// GrokBin 是 grok CLI 可执行文件路径；留空使用 PATH 中的 grok。
+	GrokBin string `yaml:"grokBin"`
+	// WorkDir 是 CLI 子进程的工作目录。默认指向 data/local-ai：
+	// 创意工坊对访客开放，绝不能让子进程落在仓库或用户目录里。
+	WorkDir string `yaml:"workDir"`
+	// Timeout 是单次聊天请求的子进程存活上限，超时强杀。
+	Timeout Duration `yaml:"timeout"`
+	// MaxConcurrent 限制同时存活的 grok 子进程数，防止并发请求拖垮本机。
+	MaxConcurrent int `yaml:"maxConcurrent"`
+	// DisallowedTools 传给 CLI --disallowed-tools（逗号分隔），默认禁掉全部
+	// 本地文件与终端工具；访客请求不该触达本机文件系统，web_search 保留。
+	DisallowedTools string `yaml:"disallowedTools"`
 }
 
 type ServerConfig struct {
@@ -327,6 +358,19 @@ type AccountsConfig struct {
 	AutoCleanReauthInterval              Duration
 	AutoCleanReauthMinAge                Duration
 	AutoCleanIncludeDisabled             bool
+}
+
+// IQConfig 配置「智商检测」门槛。题面与判定正则由代码拥有（application/iq），
+// 这里只暴露运行参数——管理员改不动判定本身，也就无法悄悄把门槛改松。
+type IQConfig struct {
+	Enabled       bool     `yaml:"enabled"`
+	StaleAfter    Duration `yaml:"staleAfter"`
+	Interval      Duration `yaml:"interval"`
+	RetryInterval Duration `yaml:"retryInterval"`
+	MaxPerRun     int      `yaml:"maxPerRun"`
+	Concurrency   int      `yaml:"concurrency"`
+	Model         string   `yaml:"model"`
+	EgressNodeID  uint64   `yaml:"egressNodeId"`
 }
 
 type Secrets struct {
@@ -615,6 +659,9 @@ func (c Config) Validate() error {
 	}
 	if idle := c.Provider.Build.StreamIdleTimeout.Value(); idle < settingsdomain.MinBuildStreamIdleTimeout || idle > settingsdomain.MaxBuildStreamIdleTimeout {
 		return errors.New("Grok Build 流式空闲超时必须在 30 秒到 10 分钟之间")
+	}
+	if err := c.validateIQ(); err != nil {
+		return err
 	}
 	webURL, err := url.ParseRequestURI(strings.TrimSpace(c.Provider.Web.BaseURL))
 	if err != nil || webURL.Scheme != "https" || webURL.Host == "" || webURL.User != nil {
@@ -970,6 +1017,11 @@ func defaultConfig() Config {
 				MinEncryptedBytes: 256, EncryptedBytesPerReasoningToken: 4,
 			},
 		},
+		LocalAI: LocalAIConfig{
+			Enabled: false, GrokBin: "grok", WorkDir: "./data/local-ai",
+			Timeout: Duration(10 * time.Minute), MaxConcurrent: 2,
+			DisallowedTools: "run_terminal_cmd,search_replace,read_file,grep,list_dir,todo_write,task,Agent,web_fetch",
+		},
 		ClientKeyDefaults: ClientKeyDefaultsConfig{RPMLimit: clientkeydomain.DefaultRPMLimit, MaxConcurrent: clientkeydomain.DefaultMaxConcurrent},
 		Accounts: AccountsConfig{
 			MarkBuildForbiddenReauth:             false,
@@ -980,7 +1032,44 @@ func defaultConfig() Config {
 			AutoCleanReauthMinAge:                Duration(time.Hour),
 			AutoCleanIncludeDisabled:             false,
 		},
+		IQ: IQConfig{
+			Enabled:       true,
+			StaleAfter:    Duration(72 * time.Hour),
+			Interval:      Duration(6 * time.Hour),
+			RetryInterval: Duration(time.Hour),
+			MaxPerRun:     50,
+			Concurrency:   4,
+		},
 	}
+}
+
+// validateAccountsIQ bounds the IQ gate's tunables. The gate is fail-open by
+// construction, so these are sanity bounds rather than safety limits — a
+// misconfigured interval degrades freshness, never availability.
+func (c Config) validateIQ() error {
+	iq := c.IQ
+	if iq.StaleAfter.Value() <= 0 {
+		return errors.New("iq.staleAfter 必须为正")
+	}
+	if iq.Interval.Value() <= 0 {
+		return errors.New("iq.interval 必须为正")
+	}
+	if iq.RetryInterval.Value() <= 0 {
+		return errors.New("iq.retryInterval 必须为正")
+	}
+	// A retry interval at or above the pass interval would mean a failing
+	// account is re-checked no sooner than a healthy one, which defeats the
+	// point of having two intervals at all.
+	if iq.RetryInterval.Value() > iq.Interval.Value() {
+		return errors.New("iq.retryInterval 不得大于 interval")
+	}
+	if iq.MaxPerRun < 0 {
+		return errors.New("iq.maxPerRun 不得为负数")
+	}
+	if iq.Concurrency < 0 {
+		return errors.New("iq.concurrency 不得为负数")
+	}
+	return nil
 }
 
 func validateFlareSolverrURL(value string) error {

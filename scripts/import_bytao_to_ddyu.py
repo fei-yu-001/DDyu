@@ -12,22 +12,29 @@
   python import_bytao_to_ddyu.py --assign-only --limit 0    # 只补出口分配（不导入）
 
 导入完成后默认会尝试把新账号按 mode=auto 分配到 grok_web 出口节点。
+
+与 grok-bytao 模块（tools/grok-bytao）解耦：本脚本只依赖
+  1) 账本文本 tools/grok-bytao/data/accounts_cli.txt（--cli 或 BYTAO_LEDGER 可改）
+  2) DDyu 管理 API（登录凭据从环境变量 DDYU_ADMIN_USER / DDYU_ADMIN_PASS 读取）
+不 import 任何 grok-bytao 代码，两边可各自独立演进。
 """
 from __future__ import annotations
 
 import argparse
 import io
 import json
+import os
 import sys
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
-BASE = "http://127.0.0.1:8000"
-ADMIN_USER = "DDyu"
-ADMIN_PASS = "DDyu-996"
-CLI = Path(r"D:\work\amaze\grok_bytao\accounts_cli.txt")
+BASE = os.environ.get("DDYU_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+ADMIN_USER = os.environ.get("DDYU_ADMIN_USER", "")
+ADMIN_PASS = os.environ.get("DDYU_ADMIN_PASS", "")
+DEFAULT_CLI = Path(__file__).resolve().parent.parent / "tools" / "grok-bytao" / "data" / "accounts_cli.txt"
+CLI = Path(os.environ.get("BYTAO_LEDGER", str(DEFAULT_CLI)))
 
 
 def call(path: str, method: str = "GET", token: str | None = None, data: bytes | None = None,
@@ -43,6 +50,11 @@ def call(path: str, method: str = "GET", token: str | None = None, data: bytes |
 
 
 def login() -> str:
+    if not ADMIN_USER or not ADMIN_PASS:
+        raise SystemExit(
+            "缺少管理员凭据：请设置环境变量 DDYU_ADMIN_USER / DDYU_ADMIN_PASS 后重试\n"
+            "（PowerShell：$env:DDYU_ADMIN_USER=\"...\"; $env:DDYU_ADMIN_PASS=\"...\"）"
+        )
     body = json.dumps({"username": ADMIN_USER, "password": ADMIN_PASS}).encode()
     return call("/api/admin/v1/auth/login", "POST", None, body)["data"]["tokens"]["accessToken"]
 
@@ -174,6 +186,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=3, help="本次最多导入 N 个缺失账号；0=全部缺失")
     parser.add_argument("--batch", type=int, default=40, help="单次请求导入条数")
+    parser.add_argument("--cli", default=str(CLI), help="账本路径；默认 tools/grok-bytao/data/accounts_cli.txt")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--show-nodes", action="store_true")
     parser.add_argument("--dump-nodes", action="store_true", help="打印 grok_web 节点完整 JSON 后退出")
@@ -211,7 +224,7 @@ def main() -> int:
     emails, pool_total = pool_emails(token)
     print(f"[*] 号池 grok_web 总数: {pool_total}")
 
-    rows = parse_cli(CLI)
+    rows = parse_cli(Path(args.cli))
     fresh = [(i, e, s) for i, e, s in rows if e.lower() not in emails]
     print(f"[*] 账本 {len(rows)} 行，其中尚未进号池 {len(fresh)} 行")
 

@@ -63,6 +63,12 @@
 __pycache__/
 *.py[cod]
 
+# grok-bytao 注册机（tools/grok-bytao）的运行数据与凭据，任何情况下不入库
+/tools/grok-bytao/data/
+/tools/grok-bytao/config.json
+/tools/grok-bytao/config.local.json
+/tools/grok-bytao/*.log
+
 # 构建产物
 /dist/
 /release/
@@ -82,3 +88,8 @@ Thumbs.db
 *.har
 *.pcap
 *.pcapng
+
+# Qwen2API 试跑子项目（独立仓库，不并入主仓）
+qwen2api/
+qodergateway/
+qodergateway-clean/

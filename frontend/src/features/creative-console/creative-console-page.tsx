@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChatPanel } from "@/features/creative-console/chat-panel";
-import { listClientModels, type ClientModel } from "@/features/creative-console/creative-console-api";
+import { listClientModels, listLocalModels, type ClientModel } from "@/features/creative-console/creative-console-api";
 import { ImageEditPanel } from "@/features/creative-console/image-edit-panel";
 import { ImagePanel } from "@/features/creative-console/image-panel";
 import { VideoPanel } from "@/features/creative-console/video-panel";
@@ -63,17 +63,27 @@ export function CreativeConsolePage() {
     staleTime: 60_000,
   });
 
+  // 本机 grok CLI 直连通道（/v1/local-ai）：通道未启用时返回空列表，不打扰正常使用。
+  const localModelsQuery = useQuery({
+    queryKey: ["creative-console", "local-models", clientKey],
+    queryFn: () => listLocalModels({ apiKey: clientKey }),
+    enabled: Boolean(clientKey),
+    retry: false,
+    staleTime: 60_000,
+  });
+
   const modelGroups = useMemo(() => {
     const models = modelsQuery.data ?? [];
+    const localModels = localModelsQuery.data ?? [];
     const pick = (...capabilities: string[]): ClientModel[] =>
       models.filter((model) => capabilities.includes(model.capability));
     return {
-      chat: pick("chat", "responses"),
+      chat: [...pick("chat", "responses"), ...localModels],
       image: pick("image"),
       image_edit: pick("image_edit"),
       video: pick("video"),
     };
-  }, [modelsQuery.data]);
+  }, [modelsQuery.data, localModelsQuery.data]);
 
   const effectiveModels = useMemo<Record<CreativeMode, string>>(() => {
     const resolve = (group: ClientModel[], selected: string): string =>

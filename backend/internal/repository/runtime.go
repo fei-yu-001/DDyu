@@ -104,7 +104,11 @@ const (
 	InvalidationAccountRecoveryChanged    InvalidationKind = "account_recovery_changed"
 	InvalidationAccountEgressLeaseChanged InvalidationKind = "account_egress_lease_changed"
 	InvalidationAccountModelQuotaChanged  InvalidationKind = "account_model_quota_changed"
-	InvalidationClientKeyChanged          InvalidationKind = "client_key_changed"
+	// InvalidationAccountIQChanged carries one account's IQ verdict. Like the
+	// health event it is applied as a small runtime overlay, so a fresh verdict
+	// changes routing on the next request without rebuilding the candidate pool.
+	InvalidationAccountIQChanged InvalidationKind = "account_iq_changed"
+	InvalidationClientKeyChanged InvalidationKind = "client_key_changed"
 )
 
 type InvalidationLayer string
@@ -127,8 +131,15 @@ type InvalidationEvent struct {
 	// HealthMarker carries only domain-approved, non-sensitive durable markers.
 	// Arbitrary upstream error text must never be published on the runtime bus.
 	HealthMarker   string    `json:"healthMarker,omitempty"`
-	Revision       uint64    `json:"revision,omitempty"`
-	SourceInstance string    `json:"sourceInstance,omitempty"`
+	// IQVerdict is the three-state IQ probe result for this account. It is a
+	// domain enum, not upstream text, so it is safe on the shared runtime bus.
+	IQVerdict   string     `json:"iqVerdict,omitempty"`
+	IQCheckedAt *time.Time `json:"iqCheckedAt,omitempty"`
+	// IQExempt carries the manual override so releasing an excluded account
+	// propagates as fast as excluding it.
+	IQExempt    bool      `json:"iqExempt,omitempty"`
+	Revision    uint64    `json:"revision,omitempty"`
+	SourceInstance string `json:"sourceInstance,omitempty"`
 	PublishedAt    time.Time `json:"publishedAt,omitempty"`
 }
 
@@ -136,7 +147,7 @@ func (e InvalidationEvent) Layer() InvalidationLayer {
 	switch e.Kind {
 	case InvalidationRouteChanged:
 		return InvalidationLayerRoute
-	case InvalidationModelBindingChanged, InvalidationAccountCapabilityChanged, InvalidationAccountModelQuotaChanged:
+	case InvalidationModelBindingChanged, InvalidationAccountCapabilityChanged, InvalidationAccountModelQuotaChanged, InvalidationAccountIQChanged:
 		return InvalidationLayerOverlay
 	case InvalidationAccountStateChanged, InvalidationAccountHealthChanged, InvalidationAccountCredentialChanged, InvalidationAccountBillingChanged, InvalidationAccountQuotaChanged, InvalidationAccountRecoveryChanged, InvalidationAccountEgressLeaseChanged:
 		return InvalidationLayerBase
@@ -157,6 +168,11 @@ func (e InvalidationEvent) Valid() bool {
 	}
 	if e.Kind == InvalidationAccountHealthChanged {
 		return e.AccountID != 0 && (e.Provider == account.ProviderBuild || e.Provider == account.ProviderWeb || e.Provider == account.ProviderConsole)
+	}
+	// The IQ gate only governs Build accounts; a verdict for any other provider
+	// is a caller bug and must not reach the selector.
+	if e.Kind == InvalidationAccountIQChanged {
+		return e.AccountID != 0 && e.Provider == account.ProviderBuild
 	}
 	switch e.Provider {
 	case "", account.ProviderBuild, account.ProviderWeb, account.ProviderConsole:

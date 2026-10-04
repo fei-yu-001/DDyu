@@ -280,12 +280,16 @@ type Selector struct {
 	capacityWait           time.Duration
 	preferFreeBuild        bool
 	excludeBuildBotFlagged bool
+	// iqGateEnabled / iqStaleAfter 属于 configMu 保护的运行期配置。
+	iqGateEnabled bool
+	iqStaleAfter  time.Duration
 	segmentedConfig        segmentedSelectorConfig
 	segmentedState         segmentedSelectorState
 	configMu               sync.RWMutex
 	candidateMu            sync.Mutex
 	selectionMu            sync.RWMutex
 	healthMu               sync.RWMutex
+	iqMu                   sync.RWMutex
 	quotaMu                sync.RWMutex
 	staleLogMu             sync.Mutex
 	logger                 *slog.Logger
@@ -294,6 +298,7 @@ type Selector struct {
 	lastSelectedAt         map[uint64]time.Time
 	lastSuccessAt          map[uint64]time.Time
 	healthOverrides        map[uint64]routingHealthOverride
+	iqOverrides           map[uint64]iqOverride
 	quotaConsumed          map[quotaConsumptionKey]int
 	staleFallbackLoggedAt  map[string]time.Time
 	candidates             map[candidateCacheKey]candidateSnapshot
@@ -318,7 +323,7 @@ func NewSelector(accounts repository.AccountRepository, concurrency repository.C
 	if len(capacityWait) > 0 && capacityWait[0] > 0 {
 		wait = capacityWait[0]
 	}
-	return &Selector{accounts: accounts, concurrency: concurrency, sticky: sticky, tierOrders: tierOrders, stickyTTL: stickyTTL, cooldownBase: cooldownBase, cooldownMax: cooldownMax, capacityWait: wait, leaseWake: make(chan struct{}), logger: slog.Default(), lastSelectedAt: make(map[uint64]time.Time), lastSuccessAt: make(map[uint64]time.Time), healthOverrides: make(map[uint64]routingHealthOverride), quotaConsumed: make(map[quotaConsumptionKey]int), staleFallbackLoggedAt: make(map[string]time.Time), candidates: make(map[candidateCacheKey]candidateSnapshot), routingBases: make(map[routingBaseCacheKey]routingBaseSnapshot), routingOverlays: make(map[routingOverlayCacheKey]routingOverlaySnapshot), routingAccountProvider: make(map[uint64]account.Provider), baseProviderVersion: make(map[account.Provider]uint64), overlayProviderVersion: make(map[account.Provider]uint64), concurrencySnapshots: resultcache.New[[32]byte, map[string]int](maxConcurrencySnapshots, concurrencySnapshotTTL)}
+	return &Selector{accounts: accounts, concurrency: concurrency, sticky: sticky, tierOrders: tierOrders, stickyTTL: stickyTTL, cooldownBase: cooldownBase, cooldownMax: cooldownMax, capacityWait: wait, leaseWake: make(chan struct{}), logger: slog.Default(), lastSelectedAt: make(map[uint64]time.Time), lastSuccessAt: make(map[uint64]time.Time), healthOverrides: make(map[uint64]routingHealthOverride), iqOverrides: make(map[uint64]iqOverride), iqStaleAfter: account.DefaultIQStaleAfter, quotaConsumed: make(map[quotaConsumptionKey]int), staleFallbackLoggedAt: make(map[string]time.Time), candidates: make(map[candidateCacheKey]candidateSnapshot), routingBases: make(map[routingBaseCacheKey]routingBaseSnapshot), routingOverlays: make(map[routingOverlayCacheKey]routingOverlaySnapshot), routingAccountProvider: make(map[uint64]account.Provider), baseProviderVersion: make(map[account.Provider]uint64), overlayProviderVersion: make(map[account.Provider]uint64), concurrencySnapshots: resultcache.New[[32]byte, map[string]int](maxConcurrencySnapshots, concurrencySnapshotTTL)}
 }
 
 // SetLogger wires the application logger into routing degradation diagnostics.
@@ -469,6 +474,8 @@ func (s *Selector) acquire(ctx context.Context, provider account.Provider, model
 	coolingCandidates := 0
 	modelCoolingCandidates := 0
 	quotaCandidates := 0
+	iqExcludedCandidates := 0
+	var iqExcludedIndexes []int
 	var earliestRetry time.Time
 	for index, candidate := range values {
 		value := applyHealthSnapshot(candidate.Credential, healthOverrides)
@@ -524,21 +531,37 @@ func (s *Selector) acquire(ctx context.Context, provider account.Provider, model
 			}
 			continue
 		}
+		// IQ 门槛刻意放在过滤链最后：被它拦下的下标已经通过全部其它可用性判断，
+		// 因此下面的池保护下限可以直接放回，无需重跑整条链。
+		if s.iqGateExcluded(candidate, now) {
+			iqExcludedCandidates++
+			iqExcludedIndexes = append(iqExcludedIndexes, index)
+			continue
+		}
 		normalCandidates = append(normalCandidates, index)
 	}
+	// 额度探测候选在 IQ 检查之前入队，必须在这里剔除，否则会绕过门槛。
+	probeCandidates = dropIQExcludedFromIndexes(s, values, probeCandidates, now)
 	if len(normalCandidates) == 0 && len(probeCandidates) == 0 {
-		reason := SelectionNoAccounts
-		switch {
-		case consideredCandidates > 0 && supportedCandidates == 0:
-			reason = SelectionUnsupportedModel
-		case modelCoolingCandidates > 0:
-			reason = SelectionModelCooling
-		case coolingCandidates > 0:
-			reason = SelectionCooling
-		case quotaCandidates > 0:
-			reason = SelectionQuotaExhausted
+		if iqFloorApplies(iqExcludedCandidates, consideredCandidates, supportedCandidates, modelCoolingCandidates, coolingCandidates, quotaCandidates) {
+			// 池保护下限：门槛是唯一原因导致全池不可用时，放行被它拦下的账号。
+			// 没有这条，任何一次误伤全池的扫描都会让整个 provider 不可用。
+			normalCandidates = append(normalCandidates, iqExcludedIndexes...)
+			s.logIQFloorRescued(provider, iqExcludedCandidates)
+		} else {
+			reason := SelectionNoAccounts
+			switch {
+			case consideredCandidates > 0 && supportedCandidates == 0:
+				reason = SelectionUnsupportedModel
+			case modelCoolingCandidates > 0:
+				reason = SelectionModelCooling
+			case coolingCandidates > 0:
+				reason = SelectionCooling
+			case quotaCandidates > 0:
+				reason = SelectionQuotaExhausted
+			}
+			return nil, &SelectionUnavailableError{Reason: reason, RetryAfter: retryDelay(now, earliestRetry)}
 		}
-		return nil, &SelectionUnavailableError{Reason: reason, RetryAfter: retryDelay(now, earliestRetry)}
 	}
 	if len(probeCandidates) > 0 {
 		staleClaims := 0
@@ -1647,7 +1670,15 @@ func (s *Selector) ApplyInvalidation(event repository.InvalidationEvent) {
 		s.applyHealthInvalidation(event)
 		return
 	}
+	if event.Kind == repository.InvalidationAccountIQChanged {
+		// 刻意在分层清缓存之前短路：IQ 结论走运行期叠加层，一次扫描产生的成百
+		// 上千条事件不应该把候选池反复重建。若放行到下面的分层逻辑，Overlay 层
+		// 会连带清空该 provider 的全部候选快照。
+		s.applyIQInvalidation(event)
+		return
+	}
 	s.clearHealthOverrides(event.Provider, event.AccountID)
+	s.clearIQOverrides(event.Provider, event.AccountID)
 	layer := event.Layer()
 	if layer != repository.InvalidationLayerRoute && layer != repository.InvalidationLayerBase && layer != repository.InvalidationLayerOverlay {
 		return
@@ -1916,7 +1947,7 @@ func assembleRoutingCandidates(provider account.Provider, quotaMode string, base
 		}
 		result = append(result, account.RoutingCandidate{
 			Credential: base.Credential, Billing: base.Billing, QuotaWindow: base.QuotaWindow, QuotaRecovery: base.QuotaRecovery,
-			EgressLeaseBlock: base.EgressLeaseBlock, ModelQuotaBlock: overlayValue.ModelQuotaBlock, ModelCapabilityKnown: known, SupportsModel: supports,
+			EgressLeaseBlock: base.EgressLeaseBlock, ModelQuotaBlock: overlayValue.ModelQuotaBlock, IQProbe: base.IQProbe, ModelCapabilityKnown: known, SupportsModel: supports,
 		})
 	}
 	return result

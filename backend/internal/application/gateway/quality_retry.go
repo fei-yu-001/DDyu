@@ -445,6 +445,13 @@ func shouldHoldQualityStream(input Input, ownership *inferencedomain.ResponseOwn
 	if qualityRequestDisablesReasoning(input.Body) {
 		return false
 	}
+	// Adaptive-reasoning models (grok-4.7) skip thinking on tool-result turns
+	// on healthy accounts; holding those burned 130 accounts into 12h cooldown
+	// in one Grok CLI session. First turns (no tool output yet) stay guarded.
+	if (modeldomain.HasAdaptiveReasoning(input.PublicModel) || modeldomain.HasAdaptiveReasoning(route.UpstreamModel)) &&
+		qualityRequestHasToolOutput(input.Body) {
+		return false
+	}
 	if modeldomain.SupportsReasoningForProvider(route.Provider, input.PublicModel) {
 		return true
 	}
@@ -545,6 +552,57 @@ func qualityRequestDisablesReasoning(body []byte) bool {
 		}
 	}
 	return jsonStringEquals(payload["thinking"], "disabled")
+}
+
+// qualityRequestHasToolOutput reports whether the request continues an agent
+// loop: Responses function/custom tool outputs, a previous_response_id
+// follow-up, Chat "tool" messages, or Messages tool_result blocks.
+func qualityRequestHasToolOutput(body []byte) bool {
+	var payload struct {
+		PreviousResponseID string            `json:"previous_response_id"`
+		Input              json.RawMessage   `json:"input"`
+		Messages           []json.RawMessage `json:"messages"`
+	}
+	if json.Unmarshal(body, &payload) != nil {
+		return false
+	}
+	if strings.TrimSpace(payload.PreviousResponseID) != "" {
+		return true
+	}
+	var items []struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(payload.Input, &items) == nil {
+		for _, item := range items {
+			switch item.Type {
+			case "function_call_output", "custom_tool_call_output", "local_shell_call_output", "mcp_call_output":
+				return true
+			}
+		}
+	}
+	for _, raw := range payload.Messages {
+		var message struct {
+			Role    string          `json:"role"`
+			Content json.RawMessage `json:"content"`
+		}
+		if json.Unmarshal(raw, &message) != nil {
+			continue
+		}
+		if message.Role == "tool" {
+			return true
+		}
+		var blocks []struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(message.Content, &blocks) == nil {
+			for _, block := range blocks {
+				if block.Type == "tool_result" {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func jsonStringEquals(raw json.RawMessage, want string) bool {

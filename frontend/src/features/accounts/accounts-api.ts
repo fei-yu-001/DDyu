@@ -557,6 +557,58 @@ export function importConsoleAccounts(files: readonly File[], onProgress?: (valu
   return runAccountTask("/api/admin/v1/accounts/console/import", body, ["created", "updated", "skipped", "failed", "synced", "syncFailed"], { onProgress, signal, phases: importSyncPhases });
 }
 
+// 账号补充：桥接 tools/grok-bytao 注册机（一键注册 + 账本对账导入）。
+export type AccountFactoryStatusDTO = {
+  running: boolean;
+  startedAt?: string;
+  finishedAt?: string;
+  exitCode: number;
+  exitError?: string;
+  logTail: string;
+  ledgerPath: string;
+  ledgerRows: number;
+};
+
+export type AccountFactoryImportResultDTO = {
+  parsedRows: number;
+  invalidRows: number;
+  missingRows: number;
+  created?: number;
+  updated?: number;
+  skipped?: number;
+  failed?: number;
+  synced?: number;
+  syncFailed?: number;
+};
+
+const decodeFactoryStatus = createObjectDecoder<AccountFactoryStatusDTO>("account factory status", {
+  running: isBoolean, startedAt: isOptional(isString), finishedAt: isOptional(isString),
+  exitCode: isNumber, exitError: isOptional(isString), logTail: isString,
+  ledgerPath: isString, ledgerRows: isNumber,
+});
+
+export function fetchAccountFactoryStatus(): Promise<AccountFactoryStatusDTO> {
+  return apiRequest("/api/admin/v1/account-factory/status", { method: "GET" }, decodeFactoryStatus);
+}
+
+export function startAccountFactoryRegister(count: number): Promise<{ started: boolean; pid: number; count: number }> {
+  return apiRequest("/api/admin/v1/account-factory/register", { method: "POST", body: { count } }, createObjectDecoder("account factory start", {
+    started: isBoolean, pid: isNumber, count: isNumber,
+  }));
+}
+
+export function stopAccountFactoryRegister(): Promise<{ stopped: boolean }> {
+  return apiRequest("/api/admin/v1/account-factory/stop", { method: "POST" }, createObjectDecoder("account factory stop", { stopped: isBoolean }));
+}
+
+export function importLedgerAccounts(): Promise<AccountFactoryImportResultDTO> {
+  return apiRequest("/api/admin/v1/account-factory/import-ledger", { method: "POST" }, createObjectDecoder("account factory import", {
+    parsedRows: isNumber, invalidRows: isNumber, missingRows: isNumber,
+    created: isOptional(isNumber), updated: isOptional(isNumber), skipped: isOptional(isNumber),
+    failed: isOptional(isNumber), synced: isOptional(isNumber), syncFailed: isOptional(isNumber),
+  }));
+}
+
 export function refreshAccountQuota(id: string): Promise<AccountDTO> {
   return apiRequest(`/api/admin/v1/accounts/${id}/refresh-quota`, { method: "POST" }, decodeAccount);
 }

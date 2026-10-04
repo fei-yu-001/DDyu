@@ -196,3 +196,35 @@ func TestQualityLeaseUsesObservedNodeForUnboundAccountButHonorsExplicitBinding(t
 		t.Fatalf("quarantine on a node different from the explicit binding returned %v", err)
 	}
 }
+
+func TestPinnedProbeOnSharedProxyRequiresExplicitBinding(t *testing.T) {
+	cipher, err := security.NewCipher("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+	if err != nil {
+		t.Fatal(err)
+	}
+	encryptedProxy, err := cipher.Encrypt("http://127.0.0.1:7897")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodes := &qualityProbeRepository{node: domain.Node{
+		ID: 2, Scope: domain.ScopeBuild, Enabled: true, EncryptedProxyURL: encryptedProxy,
+	}}
+	accounts := &qualityLeaseAccountRepository{credential: accountdomain.Credential{
+		ID: 11, Provider: accountdomain.ProviderBuild, Enabled: true, AuthStatus: accountdomain.AuthStatusActive,
+	}}
+	prober := &qualityProberStub{}
+	service := NewService(nodes, cipher, "", accounts)
+	service.SetQualityProber(prober)
+
+	if _, err := service.ProbeQuality(context.Background(), 2, QualityProbeInput{
+		AccountID: 11, ClientKeyID: 3, Model: "grok-test",
+	}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("unbound account on shared proxy returned %v", err)
+	}
+	accounts.credential.EgressNodeID = 2
+	if _, err := service.ProbeQuality(context.Background(), 2, QualityProbeInput{
+		AccountID: 11, ClientKeyID: 3, Model: "grok-test",
+	}); err != nil || prober.input.AccountID != 11 {
+		t.Fatalf("bound account on shared proxy err=%v input=%#v", err, prober.input)
+	}
+}

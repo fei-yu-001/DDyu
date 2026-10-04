@@ -450,6 +450,7 @@ type RoutingCandidate struct {
 	QuotaRecovery        *QuotaRecovery
 	EgressLeaseBlock     *EgressLeaseBlock
 	ModelQuotaBlock      *ModelQuotaBlock
+	IQProbe              *IQProbe
 	ModelCapabilityKnown bool
 	SupportsModel        bool
 }
@@ -462,6 +463,7 @@ type RoutingAccountBase struct {
 	QuotaRecovery    *QuotaRecovery
 	QuotaWindow      *QuotaWindow
 	EgressLeaseBlock *EgressLeaseBlock
+	IQProbe          *IQProbe
 }
 
 // RoutingAccountOverlay contains model-specific eligibility state.

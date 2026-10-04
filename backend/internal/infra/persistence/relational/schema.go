@@ -43,6 +43,7 @@ var schemaModels = []any{
 	&accountModelSyncStateModel{},
 	&accountModelQuotaBlockModel{},
 	&accountEgressLeaseBlockModel{},
+	&accountIQProbeModel{},
 	&clientKeyModel{},
 	&clientKeyModelPermission{},
 	&billingReservationModel{},
@@ -69,6 +70,8 @@ var schemaIndexes = []string{
 	"CREATE INDEX IF NOT EXISTS idx_account_credentials_refresh_due ON account_credentials(refresh_due_at, account_id)",
 	"CREATE INDEX IF NOT EXISTS idx_account_credentials_build_bot_flag ON account_credentials(build_bot_flag_source, account_id)",
 	"CREATE INDEX IF NOT EXISTS idx_account_egress_lease_blocks_due ON account_egress_lease_blocks(cooldown_until, account_id, node_id)",
+	// 智商检测的到期扫描只关心未豁免的账号；豁免行不参与重测。
+	"CREATE INDEX IF NOT EXISTS idx_account_iq_probes_due ON account_iq_probes(next_check_at, account_id) WHERE exempt = false",
 	"CREATE INDEX IF NOT EXISTS idx_quota_windows_due ON account_quota_windows(remaining, reset_at, account_id)",
 	"CREATE INDEX IF NOT EXISTS idx_model_routes_public_id_lookup ON model_routes(public_id)",
 	// Catalog/discovered rows remain idempotent per API capability. One public

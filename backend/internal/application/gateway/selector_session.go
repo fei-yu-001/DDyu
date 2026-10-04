@@ -64,6 +64,8 @@ func (s *Selector) beginSelectionSessionForKey(ctx context.Context, provider acc
 	coolingCandidates := 0
 	modelCoolingCandidates := 0
 	quotaCandidates := 0
+	iqExcludedCandidates := 0
+	var iqExcludedIndexes []int
 	var earliestRetry time.Time
 
 	for index, candidate := range values {
@@ -116,24 +118,37 @@ func (s *Selector) beginSelectionSessionForKey(ctx context.Context, provider acc
 			}
 			continue
 		}
+		// IQ 门槛放在过滤链最后，理由同 acquire。
+		if s.iqGateExcluded(candidate, now) {
+			iqExcludedCandidates++
+			iqExcludedIndexes = append(iqExcludedIndexes, index)
+			continue
+		}
 		session.normalCandidates = append(session.normalCandidates, index)
 	}
 
-	if len(session.normalCandidates) > 0 || (allowQuotaProbe && len(session.probeCandidates) > 0) {
-		return session, nil
+	// 与 acquire 保持同一套门槛与池保护下限语义。
+	session.probeCandidates = dropIQExcludedFromIndexes(s, values, session.probeCandidates, now)
+	if len(session.normalCandidates) == 0 && (len(session.probeCandidates) == 0 || !allowQuotaProbe) {
+		if !iqFloorApplies(iqExcludedCandidates, consideredCandidates, supportedCandidates, modelCoolingCandidates, coolingCandidates, quotaCandidates) {
+			reason := SelectionNoAccounts
+			switch {
+			case consideredCandidates > 0 && supportedCandidates == 0:
+				reason = SelectionUnsupportedModel
+			case modelCoolingCandidates > 0:
+				reason = SelectionModelCooling
+			case coolingCandidates > 0:
+				reason = SelectionCooling
+			case quotaCandidates > 0 || len(session.probeCandidates) > 0:
+				reason = SelectionQuotaExhausted
+			}
+			return nil, &SelectionUnavailableError{Reason: reason, RetryAfter: retryDelay(now, earliestRetry), Scope: accountScope}
+		}
+		// 门槛是唯一原因导致全池不可用时放行，保证任何扫描都打不挂号池。
+		session.normalCandidates = append(session.normalCandidates, iqExcludedIndexes...)
+		s.logIQFloorRescued(provider, iqExcludedCandidates)
 	}
-	reason := SelectionNoAccounts
-	switch {
-	case consideredCandidates > 0 && supportedCandidates == 0:
-		reason = SelectionUnsupportedModel
-	case modelCoolingCandidates > 0:
-		reason = SelectionModelCooling
-	case coolingCandidates > 0:
-		reason = SelectionCooling
-	case quotaCandidates > 0 || len(session.probeCandidates) > 0:
-		reason = SelectionQuotaExhausted
-	}
-	return nil, &SelectionUnavailableError{Reason: reason, RetryAfter: retryDelay(now, earliestRetry), Scope: accountScope}
+	return session, nil
 }
 
 // Acquire 从请求级候选计划中获取下一个账号。被 excluded 的账号不会重新入选。

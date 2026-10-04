@@ -1,24 +1,30 @@
 # -*- coding: utf-8 -*-
-"""对账（只读）：grok_bytao 账本 vs DDyu 号池 grok_web 账号。
+"""对账（只读）：grok-bytao 账本 vs DDyu 号池 grok_web 账号。
 
 用法：
     python reconcile_bytao_accounts.py            # 打印重合/新增清单
     python reconcile_bytao_accounts.py --json     # 输出 JSON（供导入脚本消费）
 
 不做任何写操作。
+
+与 grok-bytao 模块（tools/grok-bytao）解耦：只读账本文本
+tools/grok-bytao/data/accounts_cli.txt（--cli 或 BYTAO_LEDGER 可改），
+登录凭据从环境变量 DDYU_ADMIN_USER / DDYU_ADMIN_PASS 读取，不 import 模块代码。
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import urllib.request
 from pathlib import Path
 
-BASE = "http://127.0.0.1:8000"
-ADMIN_USER = "DDyu"
-ADMIN_PASS = "DDyu-996"
-CLI = Path(r"D:\work\amaze\grok_bytao\accounts_cli.txt")
+BASE = os.environ.get("DDYU_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+ADMIN_USER = os.environ.get("DDYU_ADMIN_USER", "")
+ADMIN_PASS = os.environ.get("DDYU_ADMIN_PASS", "")
+DEFAULT_CLI = Path(__file__).resolve().parent.parent / "tools" / "grok-bytao" / "data" / "accounts_cli.txt"
+CLI = Path(os.environ.get("BYTAO_LEDGER", str(DEFAULT_CLI)))
 
 
 def call(path: str, method: str = "GET", token: str | None = None, data: bytes | None = None,
@@ -32,6 +38,11 @@ def call(path: str, method: str = "GET", token: str | None = None, data: bytes |
 
 
 def login() -> str:
+    if not ADMIN_USER or not ADMIN_PASS:
+        raise SystemExit(
+            "缺少管理员凭据：请设置环境变量 DDYU_ADMIN_USER / DDYU_ADMIN_PASS 后重试\n"
+            "（PowerShell：$env:DDYU_ADMIN_USER=\"...\"; $env:DDYU_ADMIN_PASS=\"...\"）"
+        )
     body = json.dumps({"username": ADMIN_USER, "password": ADMIN_PASS}).encode()
     return call("/api/admin/v1/auth/login", "POST", None, body)["data"]["tokens"]["accessToken"]
 
@@ -80,6 +91,7 @@ def parse_cli(path: Path) -> list[tuple[int, str, str]]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--cli", default=str(CLI), help="账本路径；默认 tools/grok-bytao/data/accounts_cli.txt")
     args = parser.parse_args()
 
     token = login()
@@ -94,7 +106,7 @@ def main() -> int:
     if pool and args.json is False:
         print("[debug] 列表字段样例:", sorted(pool[0].keys()))
 
-    rows = parse_cli(CLI)
+    rows = parse_cli(Path(args.cli))
     in_pool, new_rows = [], []
     for idx, email, sso in rows:
         (in_pool if email.lower() in pool_emails else new_rows).append((idx, email, sso))

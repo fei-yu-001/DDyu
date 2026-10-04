@@ -15,18 +15,23 @@ import (
 	dashboardapp "github.com/chenyme/grok2api/backend/internal/application/dashboard"
 	egressapp "github.com/chenyme/grok2api/backend/internal/application/egress"
 	"github.com/chenyme/grok2api/backend/internal/application/gateway"
+	iqapp "github.com/chenyme/grok2api/backend/internal/application/iq"
+	localaiapp "github.com/chenyme/grok2api/backend/internal/application/localai"
 	mediaapp "github.com/chenyme/grok2api/backend/internal/application/media"
 	modelapp "github.com/chenyme/grok2api/backend/internal/application/model"
 	settingsapp "github.com/chenyme/grok2api/backend/internal/application/settings"
 	updatecheckapp "github.com/chenyme/grok2api/backend/internal/application/updatecheck"
 	"github.com/chenyme/grok2api/backend/internal/pkg/mediaauth"
 	accounthttp "github.com/chenyme/grok2api/backend/internal/transport/http/account"
+	accountfactoryhttp "github.com/chenyme/grok2api/backend/internal/transport/http/accountfactory"
 	adminauthhttp "github.com/chenyme/grok2api/backend/internal/transport/http/adminauth"
 	audithttp "github.com/chenyme/grok2api/backend/internal/transport/http/audit"
 	clientkeyhttp "github.com/chenyme/grok2api/backend/internal/transport/http/clientkey"
 	dashboardhttp "github.com/chenyme/grok2api/backend/internal/transport/http/dashboard"
 	egresshttp "github.com/chenyme/grok2api/backend/internal/transport/http/egress"
 	"github.com/chenyme/grok2api/backend/internal/transport/http/inference"
+	iqhttp "github.com/chenyme/grok2api/backend/internal/transport/http/iq"
+	localaihttp "github.com/chenyme/grok2api/backend/internal/transport/http/localai"
 	mediahttp "github.com/chenyme/grok2api/backend/internal/transport/http/media"
 	"github.com/chenyme/grok2api/backend/internal/transport/http/middleware"
 	modelhttp "github.com/chenyme/grok2api/backend/internal/transport/http/model"
@@ -49,20 +54,23 @@ type Dependencies struct {
 	FrontendStaticPath string
 	BlogStaticPath     string
 	// Readiness 返回可观测的分层就绪状态。Ready 仅为旧调用方保留。
-	Readiness              func(context.Context) ReadinessSnapshot
-	Ready                  func(context.Context) bool
-	TrafficReady           func() bool
-	AdminAuth              *adminauthapp.Service
-	Accounts               *accountapp.Service
-	AccountSync            *accountsyncapp.Service
-	Models                 *modelapp.Service
-	ClientKeys             *clientkeyapp.Service
-	Audits                 *auditapp.Service
-	Dashboard              *dashboardapp.Service
-	Gateway                *gateway.Service
-	Media                  *mediaapp.Service
-	Settings               *settingsapp.Service
-	Egress                 *egressapp.Service
+	Readiness    func(context.Context) ReadinessSnapshot
+	Ready        func(context.Context) bool
+	TrafficReady func() bool
+	AdminAuth    *adminauthapp.Service
+	Accounts     *accountapp.Service
+	AccountSync  *accountsyncapp.Service
+	Models       *modelapp.Service
+	ClientKeys   *clientkeyapp.Service
+	Audits       *auditapp.Service
+	Dashboard    *dashboardapp.Service
+	Gateway      *gateway.Service
+	Media        *mediaapp.Service
+	Settings     *settingsapp.Service
+	Egress       *egressapp.Service
+	IQ           *iqapp.Service
+	// LocalAI 是本机 grok CLI 直连通道；为 nil（未启用）时不注册 /v1/local-ai 路由。
+	LocalAI                *localaiapp.Service
 	QualityGuardStatePath  string
 	QualityGuardConfigPath string
 	QualityGuardToken      string
@@ -158,6 +166,8 @@ func New(deps Dependencies) *gin.Engine {
 	adminProtected.Use(middleware.AdminAuth(deps.AdminAuth))
 	authHandler.RegisterAuthenticated(adminProtected)
 	accounthttp.NewHandler(deps.Accounts, deps.AccountSync).Register(adminProtected)
+	// 账号补充：桥接 tools/grok-bytao 注册机，仅管理端可用。
+	accountfactoryhttp.NewHandler(deps.Accounts, deps.AccountSync).Register(adminProtected)
 	modelhttp.NewHandler(deps.Models).Register(adminProtected)
 	clientkeyhttp.NewHandler(deps.ClientKeys).Register(adminProtected)
 	auditHandler := audithttp.NewHandler(deps.Audits)
@@ -166,6 +176,10 @@ func New(deps Dependencies) *gin.Engine {
 	mediaHandler.RegisterAdmin(adminProtected)
 	settingshttp.NewHandler(deps.Settings).Register(adminProtected)
 	egressHandler := egresshttp.NewHandler(deps.Egress, deps.QualityGuardStatePath, deps.QualityGuardConfigPath).WithQualityGuardProbe(deps.QualityGuardProbe)
+	// 智商检测面板挂在管理员分组下：它能揭示账号名与邮箱，并且能豁免账号。
+	if deps.IQ != nil {
+		iqhttp.NewHandler(deps.IQ).Register(adminProtected)
+	}
 	egressHandler.Register(adminProtected)
 	systemhttp.NewHandler(func() string {
 		if deps.Settings != nil {
@@ -179,6 +193,14 @@ func New(deps Dependencies) *gin.Engine {
 		qualityGuardInternal.Use(middleware.QualityGuardAuth(deps.QualityGuardToken))
 		audithttp.NewQualityGuardHandler(deps.Audits, deps.QualityGuardProbe.ClientKeyID).RegisterQualityGuard(qualityGuardInternal)
 		egressHandler.RegisterQualityGuard(qualityGuardInternal)
+	}
+
+	if deps.LocalAI != nil {
+		// 本机 CLI 通道不复用 v1 组：不占推理并发闸，也不受启动期 TrafficReady 约束，
+		// 只沿用客户端密钥鉴权，与账号池配额完全隔离。
+		localAI := router.Group("/v1/local-ai")
+		localAI.Use(middleware.ClientAuth(deps.ClientKeys))
+		localaihttp.NewHandler(deps.LocalAI).Register(localAI)
 	}
 
 	v1 := router.Group("/v1")

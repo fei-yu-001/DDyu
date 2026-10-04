@@ -1,5 +1,6 @@
 import { common } from "./common";
 import { accounts } from "./accounts";
+import { accountIQ } from "./accountIq";
 import { creativeConsole } from "./creativeConsole";
 import { media } from "./media";
 import { dashboard } from "./dashboard";
@@ -14,6 +15,7 @@ import { profile } from "./profile";
 export const zhCN = {
   ...common,
   ...accounts,
+  ...accountIQ,
   ...creativeConsole,
   ...media,
   ...dashboard,

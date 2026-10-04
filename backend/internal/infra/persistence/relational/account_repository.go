@@ -373,6 +373,10 @@ func (r *AccountRepository) ListRoutingCandidates(ctx context.Context, provider 
 	if err != nil {
 		return nil, err
 	}
+	iqProbes, err := r.getRoutingIQProbes(ctx, provider)
+	if err != nil {
+		return nil, err
+	}
 	known := make(map[uint64]bool, len(values))
 	supported := make(map[uint64]bool, len(values))
 	modelQuotaBlocks := make(map[uint64]account.ModelQuotaBlock, len(values))
@@ -469,6 +473,9 @@ func (r *AccountRepository) ListRoutingCandidates(ctx context.Context, provider 
 		if block, ok := egressLeaseBlocks[value.ID]; ok {
 			candidate.EgressLeaseBlock = &block
 		}
+		if probe, ok := iqProbes[value.ID]; ok {
+			candidate.IQProbe = &probe
+		}
 		result = append(result, candidate)
 	}
 	return result, nil
@@ -495,6 +502,10 @@ func (r *AccountRepository) ListRoutingAccountBases(ctx context.Context, provide
 	if err != nil {
 		return nil, err
 	}
+	iqProbes, err := r.getRoutingIQProbes(ctx, provider)
+	if err != nil {
+		return nil, err
+	}
 	result := make([]account.RoutingAccountBase, 0, len(values))
 	for _, value := range values {
 		base := account.RoutingAccountBase{Credential: value}
@@ -509,6 +520,9 @@ func (r *AccountRepository) ListRoutingAccountBases(ctx context.Context, provide
 		}
 		if block, ok := egressLeaseBlocks[value.ID]; ok {
 			base.EgressLeaseBlock = &block
+		}
+		if probe, ok := iqProbes[value.ID]; ok {
+			base.IQProbe = &probe
 		}
 		result = append(result, base)
 	}
