@@ -88,8 +88,3 @@ Thumbs.db
 *.har
 *.pcap
 *.pcapng
-
-# Qwen2API 试跑子项目（独立仓库，不并入主仓）
-qwen2api/
-qodergateway/
-qodergateway-clean/
