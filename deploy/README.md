@@ -13,7 +13,8 @@
 - ✅ 站点与 Resin **同机**，Resin 监听 `127.0.0.1:2260`，站点通过 `socks5h://…@127.0.0.1:2260` 出站；
 - ❌ 不能用 Cloudflare Workers / Vercel 这类无法指定出站 IP 的载体。
 
-> 当前开发机（Windows）已按同一拓扑验证通过（`scripts/web_egress.py` 建的 `resin-web` 节点 id=27）。
+> 当前开发机（Windows）已按同一拓扑验证通过：出口节点 `resin-web`（id=27）已在库中。
+> 新建节点请直接走管理端「出口节点」页，仓库不再附建节点脚本（2026-10-24 清理）。
 
 ---
 
