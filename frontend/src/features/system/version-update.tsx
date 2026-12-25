@@ -32,7 +32,7 @@ export function CurrentVersionLabel() {
   const versionQuery = useVersionInfo();
   const version = versionQuery.data?.currentVersion;
   if (!version) return null;
-  return <span className="font-mono text-[10px] font-normal text-muted-foreground">{version}</span>;
+  return <span className="font-sans text-[10px] font-normal text-muted-foreground">{version}</span>;
 }
 
 export function VersionUpdateBanner() {
@@ -43,7 +43,7 @@ export function VersionUpdateBanner() {
   if (!version?.updateAvailable) return null;
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg bg-amber-500/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="flex flex-col gap-3 rounded-sm bg-amber-500/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="text-sm font-medium">{t("updates.available", { version: version.latestVersion })}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">{t("updates.currentSummary", { version: version.currentVersion })}</p>
@@ -99,7 +99,7 @@ export function VersionUpdateSection() {
           </VersionField>
           <VersionField label={t("updates.statusLabel")} description={t("updates.statusLabelHelp")}>
             <VersionValue>
-              {version?.status ? <span className={cn("size-1.5 shrink-0 rounded-full bg-muted-foreground", version.status === "up_to_date" && "bg-emerald-500", version.status === "update_available" && "bg-amber-500", version.status === "check_failed" && "bg-destructive")} /> : null}
+              {version?.status ? <span className={cn("size-1.5 shrink-0 rounded-sm bg-muted-foreground", version.status === "up_to_date" && "bg-emerald-500", version.status === "update_available" && "bg-amber-500", version.status === "check_failed" && "bg-destructive")} /> : null}
               <span>{version ? t(`updates.status.${version.status}`) : t("common.loading")}</span>
             </VersionValue>
           </VersionField>

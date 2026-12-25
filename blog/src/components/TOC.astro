@@ -4,10 +4,10 @@
 <nav
   id="toc"
   aria-label="目录"
-  class="my-6 hidden rounded-lg border border-slate-200 bg-slate-100/60 p-4 dark:border-slate-800 dark:bg-slate-900/60"
+  class="my-6 hidden rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#f8f7f0] shadow-[3px_3px_0px_#4ecdc4] p-4 font-sans rotate-[-0.5deg]"
 >
-  <p class="mb-2 text-sm font-semibold">目录</p>
-  <ul id="toc-list" class="space-y-1.5 text-sm text-slate-600 dark:text-slate-400"></ul>
+  <p class="mb-2 text-sm font-bold text-[#2c2c2c]">📑 本篇目录</p>
+  <ul id="toc-list" class="space-y-1.5 text-sm text-[#2c2c2c]/80"></ul>
 </nav>
 <script>
   document.addEventListener("DOMContentLoaded", () => {
@@ -23,7 +23,7 @@
       const link = document.createElement("a");
       link.href = "#" + el.id;
       link.textContent = el.textContent;
-      link.className = "hover:underline";
+      link.className = "hover:underline hover:decoration-dashed hover:text-[#ff6b6b] transition-colors";
       if (el.tagName === "H3") item.className = "pl-4";
       item.appendChild(link);
       list.appendChild(item);

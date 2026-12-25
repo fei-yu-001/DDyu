@@ -6,17 +6,12 @@ import (
 	"net/http"
 	"time"
 
-	_ "github.com/chenyme/grok2api/backend/docs"
 	accountapp "github.com/chenyme/grok2api/backend/internal/application/account"
 	accountsyncapp "github.com/chenyme/grok2api/backend/internal/application/accountsync"
 	adminauthapp "github.com/chenyme/grok2api/backend/internal/application/adminauth"
-	auditapp "github.com/chenyme/grok2api/backend/internal/application/audit"
 	clientkeyapp "github.com/chenyme/grok2api/backend/internal/application/clientkey"
-	dashboardapp "github.com/chenyme/grok2api/backend/internal/application/dashboard"
 	egressapp "github.com/chenyme/grok2api/backend/internal/application/egress"
 	"github.com/chenyme/grok2api/backend/internal/application/gateway"
-	iqapp "github.com/chenyme/grok2api/backend/internal/application/iq"
-	localaiapp "github.com/chenyme/grok2api/backend/internal/application/localai"
 	mediaapp "github.com/chenyme/grok2api/backend/internal/application/media"
 	modelapp "github.com/chenyme/grok2api/backend/internal/application/model"
 	settingsapp "github.com/chenyme/grok2api/backend/internal/application/settings"
@@ -25,21 +20,15 @@ import (
 	accounthttp "github.com/chenyme/grok2api/backend/internal/transport/http/account"
 	accountfactoryhttp "github.com/chenyme/grok2api/backend/internal/transport/http/accountfactory"
 	adminauthhttp "github.com/chenyme/grok2api/backend/internal/transport/http/adminauth"
-	audithttp "github.com/chenyme/grok2api/backend/internal/transport/http/audit"
 	clientkeyhttp "github.com/chenyme/grok2api/backend/internal/transport/http/clientkey"
-	dashboardhttp "github.com/chenyme/grok2api/backend/internal/transport/http/dashboard"
 	egresshttp "github.com/chenyme/grok2api/backend/internal/transport/http/egress"
 	"github.com/chenyme/grok2api/backend/internal/transport/http/inference"
-	iqhttp "github.com/chenyme/grok2api/backend/internal/transport/http/iq"
-	localaihttp "github.com/chenyme/grok2api/backend/internal/transport/http/localai"
 	mediahttp "github.com/chenyme/grok2api/backend/internal/transport/http/media"
 	"github.com/chenyme/grok2api/backend/internal/transport/http/middleware"
 	modelhttp "github.com/chenyme/grok2api/backend/internal/transport/http/model"
 	settingshttp "github.com/chenyme/grok2api/backend/internal/transport/http/settings"
 	systemhttp "github.com/chenyme/grok2api/backend/internal/transport/http/system"
 	"github.com/gin-gonic/gin"
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
 type Dependencies struct {
@@ -49,7 +38,6 @@ type Dependencies struct {
 	TrustedProxies     []string
 	ConcurrencyGate    *middleware.ConcurrencyGate
 	SecureCookies      bool
-	SwaggerEnabled     bool
 	PublicAPIBaseURL   string
 	FrontendStaticPath string
 	BlogStaticPath     string
@@ -62,19 +50,12 @@ type Dependencies struct {
 	AccountSync  *accountsyncapp.Service
 	Models       *modelapp.Service
 	ClientKeys   *clientkeyapp.Service
-	Audits       *auditapp.Service
-	Dashboard    *dashboardapp.Service
 	Gateway      *gateway.Service
 	Media        *mediaapp.Service
 	Settings     *settingsapp.Service
 	Egress       *egressapp.Service
-	IQ           *iqapp.Service
-	// LocalAI 是本机 grok CLI 直连通道；为 nil（未启用）时不注册 /v1/local-ai 路由。
-	LocalAI                *localaiapp.Service
 	QualityGuardStatePath  string
 	QualityGuardConfigPath string
-	QualityGuardToken      string
-	QualityGuardProbe      egressapp.QualityProbeInput
 	Updates                *updatecheckapp.Service
 	// MediaReadSigner 为作品读取端点签发短期签名；
 	// MediaReadURLResolver 生成带签名的作品读取路径，供视频直链复用同一套签名。
@@ -151,9 +132,6 @@ func New(deps Dependencies) *gin.Engine {
 		}
 		c.JSON(http.StatusServiceUnavailable, gin.H{"ready": false, "state": "not_ready"})
 	})
-	if deps.SwaggerEnabled {
-		router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-	}
 	mediaHandler := mediahttp.NewHandler(deps.Media)
 	// 上游回调端点（票据即授权）保持公开；作品读取需要管理员会话或客户端密钥。
 	mediaHandler.RegisterPublic(router)
@@ -170,16 +148,9 @@ func New(deps Dependencies) *gin.Engine {
 	accountfactoryhttp.NewHandler(deps.Accounts, deps.AccountSync).Register(adminProtected)
 	modelhttp.NewHandler(deps.Models).Register(adminProtected)
 	clientkeyhttp.NewHandler(deps.ClientKeys).Register(adminProtected)
-	auditHandler := audithttp.NewHandler(deps.Audits)
-	auditHandler.Register(adminProtected)
-	dashboardhttp.NewHandler(deps.Dashboard).Register(adminProtected)
 	mediaHandler.RegisterAdmin(adminProtected)
 	settingshttp.NewHandler(deps.Settings).Register(adminProtected)
-	egressHandler := egresshttp.NewHandler(deps.Egress, deps.QualityGuardStatePath, deps.QualityGuardConfigPath).WithQualityGuardProbe(deps.QualityGuardProbe)
-	// 智商检测面板挂在管理员分组下：它能揭示账号名与邮箱，并且能豁免账号。
-	if deps.IQ != nil {
-		iqhttp.NewHandler(deps.IQ).Register(adminProtected)
-	}
+	egressHandler := egresshttp.NewHandler(deps.Egress, deps.QualityGuardStatePath, deps.QualityGuardConfigPath)
 	egressHandler.Register(adminProtected)
 	systemhttp.NewHandler(func() string {
 		if deps.Settings != nil {
@@ -187,21 +158,6 @@ func New(deps Dependencies) *gin.Engine {
 		}
 		return deps.PublicAPIBaseURL
 	}, deps.Updates).Register(adminProtected)
-
-	if deps.QualityGuardToken != "" {
-		qualityGuardInternal := router.Group("/api/internal/v1/quality-guard")
-		qualityGuardInternal.Use(middleware.QualityGuardAuth(deps.QualityGuardToken))
-		audithttp.NewQualityGuardHandler(deps.Audits, deps.QualityGuardProbe.ClientKeyID).RegisterQualityGuard(qualityGuardInternal)
-		egressHandler.RegisterQualityGuard(qualityGuardInternal)
-	}
-
-	if deps.LocalAI != nil {
-		// 本机 CLI 通道不复用 v1 组：不占推理并发闸，也不受启动期 TrafficReady 约束，
-		// 只沿用客户端密钥鉴权，与账号池配额完全隔离。
-		localAI := router.Group("/v1/local-ai")
-		localAI.Use(middleware.ClientAuth(deps.ClientKeys))
-		localaihttp.NewHandler(deps.LocalAI).Register(localAI)
-	}
 
 	v1 := router.Group("/v1")
 	v1.Use(deps.ConcurrencyGate.Middleware())
@@ -228,8 +184,6 @@ func New(deps Dependencies) *gin.Engine {
 	inferenceHandler.Register(v1)
 	// 面向客户端密钥的作品列表：只返回该密钥名下的作品。
 	mediaHandler.RegisterClient(v1)
-	// 客户端密钥可用的临时输入端点（图编首帧图、视频参考图/源视频的上传与导入）。
-	mediaHandler.RegisterClientInputs(v1)
 	registerFrontend(router, deps.AdminAuth, deps.SecureCookies, deps.FrontendStaticPath, deps.BlogStaticPath)
 	return router
 }

@@ -4,18 +4,12 @@ import { Spinner } from "@/components/ui/spinner";
 
 const AccountsPage = lazyNamed(() => import("@/features/accounts/accounts-page"), "AccountsPage");
 const AccountImportPage = lazyNamed(() => import("@/features/accounts/account-import-page"), "AccountImportPage");
-const AccountIQPage = lazyNamed(() => import("@/features/account-iq/account-iq-page"), "AccountIQPage");
 const AppShell = lazyNamed(() => import("@/app/app-shell"), "AppShell");
-const RequestAuditsPage = lazyNamed(() => import("@/features/audits/request-audits-page"), "RequestAuditsPage");
 const ClientKeysPage = lazyNamed(() => import("@/features/client-keys/client-keys-page"), "ClientKeysPage");
 const CreativeConsolePage = lazyNamed(() => import("@/features/creative-console/creative-console-page"), "CreativeConsolePage");
-const DashboardPage = lazyNamed(() => import("@/features/dashboard/dashboard-page"), "DashboardPage");
-const ApiDocsPage = lazyNamed(() => import("@/features/docs/api-docs-page"), "ApiDocsPage");
 const GalleryPage = lazyNamed(() => import("@/features/media/gallery-page"), "GalleryPage");
-const VideoGalleryPage = lazyNamed(() => import("@/features/media/video-gallery-page"), "VideoGalleryPage");
 const ModelsPage = lazyNamed(() => import("@/features/models/models-page"), "ModelsPage");
 const ProfilePage = lazyNamed(() => import("@/features/profile/profile-page"), "ProfilePage");
-const QualityGuardPage = lazyNamed(() => import("@/features/quality-guard/quality-guard-page"), "QualityGuardPage");
 const SettingsPage = lazyNamed(() => import("@/features/settings/settings-page"), "SettingsPage");
 
 function lazyNamed<T extends Record<K, ComponentType>, K extends keyof T>(loader: () => Promise<T>, exportName: K): LazyExoticComponent<T[K]> {
@@ -34,24 +28,12 @@ export function DeferredAccountImportPage() {
   return <DeferredPage page={AccountImportPage} />;
 }
 
-export function DeferredAccountIQPage() {
-  return <DeferredPage page={AccountIQPage} />;
-}
-
 export function DeferredAppShell() {
   return <Suspense fallback={<PageLoadingFallback fullScreen />}><AppShell /></Suspense>;
 }
 
-export function DeferredDashboardPage() {
-  return <DeferredPage page={DashboardPage} />;
-}
-
 export function DeferredModelsPage() {
   return <DeferredPage page={ModelsPage} />;
-}
-
-export function DeferredQualityGuardPage() {
-  return <DeferredPage page={QualityGuardPage} />;
 }
 
 export function DeferredClientKeysPage() {
@@ -62,20 +44,8 @@ export function DeferredCreativeConsolePage() {
   return <DeferredPage page={CreativeConsolePage} />;
 }
 
-export function DeferredRequestAuditsPage() {
-  return <DeferredPage page={RequestAuditsPage} />;
-}
-
 export function DeferredGalleryPage() {
   return <DeferredPage page={GalleryPage} />;
-}
-
-export function DeferredVideoGalleryPage() {
-  return <DeferredPage page={VideoGalleryPage} />;
-}
-
-export function DeferredApiDocsPage() {
-  return <DeferredPage page={ApiDocsPage} />;
 }
 
 export function DeferredSettingsPage() {
@@ -85,7 +55,6 @@ export function DeferredSettingsPage() {
 export function DeferredProfilePage() {
   return <DeferredPage page={ProfilePage} />;
 }
-
 
 function PageLoadingFallback({ fullScreen = false }: { fullScreen?: boolean }) {
   return (

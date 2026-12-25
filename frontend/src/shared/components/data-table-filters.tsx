@@ -127,9 +127,9 @@ export function DataTableFilters({ filters }: { filters: DataTableFilter[] }) {
                           {narrowedLabel ? <span className="ml-auto max-w-16 truncate text-xs text-muted-foreground">{narrowedLabel}</span> : null}
                           {option.value === filter.value ? <Check className="ml-auto" /> : null}
                         </DropdownMenuSubTrigger>
-                        <DropdownMenuSubContent sideOffset={6} className="max-h-[min(26rem,calc(100vh-2rem))] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto p-0 shadow-lg shadow-black/5">
+                        <DropdownMenuSubContent sideOffset={6} className="max-h-[min(26rem,calc(100vh-2rem))] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto p-0 shadow-[4px_4px_0px_#4ecdc4] shadow-black/5">
                           {option.groupSearch ? (
-                            <div className="sticky top-0 z-20 border-b bg-popover/95 px-2 py-1.5 backdrop-blur-sm" onKeyDown={(event) => event.stopPropagation()}>
+                            <div className="sticky top-0 z-20 border-b bg-popover/95 px-2 py-1.5 " onKeyDown={(event) => event.stopPropagation()}>
                               <div className="relative">
                                 <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/70" />
                                 <Input

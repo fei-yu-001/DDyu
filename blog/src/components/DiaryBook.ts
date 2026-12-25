@@ -49,11 +49,12 @@ export function initDiaryBook() {
           <div class="db-flipper" aria-hidden="true"></div>
           <div class="db-cover" role="button" tabindex="0" aria-label="翻开日记">
             <div class="db-cover-face">
+              <span class="db-cover-tape" aria-hidden="true">OUR STORY · 2026.09.13</span>
               <span class="db-cover-frame" aria-hidden="true"></span>
-              <span class="db-cover-corner db-cover-c1" aria-hidden="true">&#10022;</span>
-              <span class="db-cover-corner db-cover-c2" aria-hidden="true">&#10022;</span>
-              <span class="db-cover-corner db-cover-c3" aria-hidden="true">&#10022;</span>
-              <span class="db-cover-corner db-cover-c4" aria-hidden="true">&#10022;</span>
+              <span class="db-cover-corner db-cover-c1" aria-hidden="true">&#9829;</span>
+              <span class="db-cover-corner db-cover-c2" aria-hidden="true">&#9829;</span>
+              <span class="db-cover-corner db-cover-c3" aria-hidden="true">&#9829;</span>
+              <span class="db-cover-corner db-cover-c4" aria-hidden="true">&#9829;</span>
               <span class="db-cover-kicker">七七 &amp; 斐哥</span>
               <span class="db-cover-title">我们的故事</span>
               <span class="db-cover-date" aria-hidden="true">&#8212; 2026 &#183; 09 &#183; 13 &#8212;</span>
@@ -64,7 +65,7 @@ export function initDiaryBook() {
                 <span class="db-cover-spark db-cover-s1" aria-hidden="true">&#10022;</span>
                 <span class="db-cover-spark db-cover-s2" aria-hidden="true">&#10022;</span>
               </span>
-              <span class="db-cover-hint">点击翻开</span>
+              <span class="db-cover-hint">&#10024; 点击翻开手账 &#10024;</span>
             </div>
           </div>
         </div>

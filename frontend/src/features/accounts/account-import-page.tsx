@@ -154,7 +154,7 @@ export function AccountImportPage() {
         description={t("accounts.accountImport.description")}
       />
 
-      <section className="space-y-3 rounded-lg border bg-card" aria-labelledby="account-factory-title">
+      <section className="space-y-3 rounded-sm border bg-card" aria-labelledby="account-factory-title">
         <div className="flex flex-col gap-2 border-b px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="min-w-0">
             <h2 id="account-factory-title" className="flex items-center gap-2 text-sm font-medium">
@@ -220,7 +220,7 @@ export function AccountImportPage() {
           {factory && (factory.logTail || factoryRunning) ? (
             <div className="space-y-1.5">
               <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><ScrollText className="size-3.5" />{t("accounts.accountImport.factoryLog")}</p>
-              <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-secondary/50 p-3 font-mono text-[11px] leading-4 text-muted-foreground">{factory.logTail || t("accounts.accountImport.factoryLogWaiting")}</pre>
+              <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-secondary/50 p-3 font-sans text-[11px] leading-4 text-muted-foreground">{factory.logTail || t("accounts.accountImport.factoryLogWaiting")}</pre>
               {factory.startedAt && new Date(factory.startedAt).getTime() > 0 ? (
                 <p className="text-xs text-muted-foreground">{t("accounts.accountImport.factoryStartedAt", { time: formatDateTime(factory.startedAt, i18n.language) })} · {t("accounts.accountImport.factoryLedgerRows", { count: factory.ledgerRows })}</p>
               ) : (
@@ -238,7 +238,7 @@ export function AccountImportPage() {
         </div>
       </section>
 
-      <section className="space-y-3 rounded-lg border bg-card" aria-labelledby="account-import-input-title">
+      <section className="space-y-3 rounded-sm border bg-card" aria-labelledby="account-import-input-title">
         <div className="flex flex-col gap-2 border-b px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="min-w-0">
             <h2 id="account-import-input-title" className="flex items-center gap-2 text-sm font-medium">
@@ -265,14 +265,14 @@ export function AccountImportPage() {
             onChange={(event) => setRawText(event.target.value)}
             rows={10}
             spellCheck={false}
-            className="min-h-48 resize-y font-mono text-xs"
+            className="min-h-48 resize-y font-sans text-xs"
             placeholder={t("accounts.accountImport.placeholder")}
           />
         </div>
       </section>
 
       {rawText.trim() ? (
-        <section className="space-y-3 rounded-lg border bg-card" aria-labelledby="account-import-preview-title">
+        <section className="space-y-3 rounded-sm border bg-card" aria-labelledby="account-import-preview-title">
           <div className="flex flex-col gap-2 border-b px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div className="min-w-0">
               <h2 id="account-import-preview-title" className="flex items-center gap-2 text-sm font-medium">
@@ -314,7 +314,7 @@ export function AccountImportPage() {
                           <TableRow key={`${entry.token}-${index}`}>
                             <TableCell className="text-muted-foreground">{index + 1}</TableCell>
                             <TableCell className="max-w-72 truncate">{entry.name || t("accounts.accountImport.unnamed")}</TableCell>
-                            <TableCell className="max-w-40 truncate font-mono text-xs text-muted-foreground" title={entry.token}>{entry.token}</TableCell>
+                            <TableCell className="max-w-40 truncate font-sans text-xs text-muted-foreground" title={entry.token}>{entry.token}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -330,7 +330,7 @@ export function AccountImportPage() {
         </section>
       ) : null}
 
-      <section className="space-y-3 rounded-lg border bg-card" aria-labelledby="account-import-action-title">
+      <section className="space-y-3 rounded-sm border bg-card" aria-labelledby="account-import-action-title">
         <div className="flex flex-col gap-2 border-b px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="min-w-0">
             <h2 id="account-import-action-title" className="flex items-center gap-2 text-sm font-medium">
@@ -352,9 +352,9 @@ export function AccountImportPage() {
         <div className="space-y-3 px-4 pb-4 sm:px-5 sm:pb-5">
           {importing && progress ? (
             <div className="space-y-1.5">
-              <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
+              <div className="h-1.5 overflow-hidden rounded-sm bg-secondary">
                 <div
-                  className="h-full rounded-full bg-primary transition-all"
+                  className="h-full rounded-sm bg-primary transition-all"
                   style={{ width: `${progressPercent ?? 5}%` }}
                 />
               </div>

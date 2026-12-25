@@ -1,0 +1,46 @@
+{
+  "handler_models.go": [
+    "modelListItem", "listModels", "filterModelRoutesForClientKey",
+    "newModelListItems", "appendReasoningModelAliases"
+  ],
+  "handler_chat.go": [
+    "responsesRequest", "chatCompletionRequest", "messagesRequest",
+    "createResponse", "compactResponse", "createChatCompletion", "createMessage",
+    "requestIdentity", "writeProtocolResult"
+  ],
+  "handler_image.go": [
+    "imageGenerationRequest", "imageEditJSONImage", "imageEditJSONRequest",
+    "generateImage", "editImage", "writeMediaResult", "normalizeMediaResponseContentType",
+    "setSafeMediaResponseHeaders", "setResponseWriteDeadline", "writeMediaBody",
+    "mediaTransferErrorTrailer", "validImageAspectRatio", "validImageEditSize"
+  ],
+  "handler_video.go": [
+    "videoGenerationImage", "videoGenerationAudio", "videoGenerationRequest",
+    "generateVideo", "editVideo", "extendVideo", "handleVideoCreate", "getVideo",
+    "publicURL", "videoContentURL", "videoPlaybackURL", "getVideoContent",
+    "writeVideoContent", "normalizeVideoResponseContentType", "parseVideoDuration",
+    "parseOptionalVideoInteger", "hasJSONValue", "validVideoAspectRatio",
+    "videoGenerationResponse", "officialVideoErrorCode"
+  ],
+  "handler_stream.go": [
+    "streamProtocol", "copyStream", "copyStreamWithFallbackModel", "writeStreamAbortTrailer",
+    "streamAbortTrailer", "internalSSEMarkerFilter", "Filter", "nextInternalSSEMarker",
+    "internalSSEMarkers", "responseInspector", "Inspect", "observeReasoningStart",
+    "observeFirstToken", "markFirstTokenForwarded", "containsGeneratedDelta",
+    "normalizeMetadataUsage", "saturatingUsageSum", "TerminalError", "observeTerminal",
+    "markTerminalFailure", "projectStreamFailureDiagnostic", "copySafeDiagnosticFields",
+    "projectSafeErrorValue", "projectSafeScalar", "Finish", "copyJSON", "Metadata",
+    "extractMetadata"
+  ],
+  "handler_response.go": [
+    "responsePayloadDTO", "responseUsageDTO", "responseInputDetailsDTO",
+    "responseOutputDetailsDTO", "responseContextDetailsDTO", "toGatewayUsage",
+    "hasUsageMetadata", "mergeGatewayUsage", "copyHeaders"
+  ],
+  "handler_error.go": [
+    "writeOpenAIError", "writeImageGenerationUserError", "writeGatewayError",
+    "writeGatewayAnthropicError", "isUpstreamCredentialStatus",
+    "isSanitizedUpstreamAvailabilityFailure", "selectionErrorResponse",
+    "writeAnthropicError", "readCredentialErrorCode", "credentialErrorMessage"
+  ]
+}

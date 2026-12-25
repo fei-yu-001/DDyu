@@ -33,9 +33,9 @@ export function ProfilePage() {
     <div className="mx-auto max-w-2xl space-y-5">
       <PageHeader title={t("profile.title")} description={t("profile.description")} />
 
-      <section className="rounded-2xl bg-secondary/45 p-5 ring-1 ring-transparent">
+      <section className="rounded-sm bg-secondary/45 p-5 ring-1 ring-transparent">
         <div className="flex items-center gap-4">
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-lg font-semibold text-foreground">
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-sm bg-foreground/10 text-lg font-semibold text-foreground">
             {admin?.username?.charAt(0) ?? "?"}
           </div>
           <div className="min-w-0 flex-1">
@@ -54,12 +54,12 @@ export function ProfilePage() {
         </div>
       </section>
 
-      <section className="rounded-2xl bg-secondary/45 p-5 ring-1 ring-transparent">
+      <section className="rounded-sm bg-secondary/45 p-5 ring-1 ring-transparent">
         <div className="flex items-start gap-4">
           <img
             src={`${import.meta.env.BASE_URL}qiqi-avatar.jpg`}
             alt={t("profile.qiqiName")}
-            className="size-16 shrink-0 rounded-full object-cover ring-1 ring-foreground/10"
+            className="size-16 shrink-0 rounded-sm object-cover ring-1 ring-foreground/10"
           />
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium">{t("profile.qiqiName")}</div>
@@ -73,7 +73,7 @@ export function ProfilePage() {
         </div>
       </section>
 
-      <section className="space-y-4 rounded-2xl bg-secondary/45 p-5 ring-1 ring-transparent">
+      <section className="space-y-4 rounded-sm bg-secondary/45 p-5 ring-1 ring-transparent">
         <div className="text-sm font-medium">{t("shell.appearance")}</div>
 
         <div className="space-y-2">

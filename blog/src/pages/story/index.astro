@@ -72,27 +72,27 @@ const entries = (await getCollection("diary")).sort(
       justify-content: center;
       gap: 16px;
       padding: 16px;
-      /* 咱家窗外的夜色：真图 + 一层薄暗纱，让书本保持视觉焦点 */
+      /* 咱家窗外的夜色：深邃夜空 */
       background:
-        linear-gradient(rgba(9, 13, 24, 0.45), rgba(9, 13, 24, 0.68)),
+        linear-gradient(rgba(9, 13, 24, 0.55), rgba(9, 13, 24, 0.78)),
         url("/bg-night.jpg") center / cover no-repeat;
       background-color: #090d18;
     }
 
-    /* 暖光晕：像台灯的光，从书本后面漫出来 */
+    /* 暖光晕：像台灯的光，从手账本后面漫出来 */
     .db-stage::before {
       content: "";
       position: absolute;
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
-      width: min(78vw, 1080px);
-      height: min(70vh, 700px);
+      width: min(84vw, 1180px);
+      height: min(76vh, 760px);
       background: radial-gradient(
         ellipse at center,
-        rgba(255, 190, 110, 0.15) 0%,
-        rgba(255, 190, 110, 0.05) 45%,
-        transparent 70%
+        rgba(255, 205, 130, 0.22) 0%,
+        rgba(255, 190, 110, 0.08) 50%,
+        transparent 75%
       );
       pointer-events: none;
     }
@@ -114,14 +114,13 @@ const entries = (await getCollection("diary")).sort(
     }
 
     @keyframes db-twinkle {
-      0%,
-      100% {
-        opacity: 0.12;
+      0%, 100% {
+        opacity: 0.15;
         transform: scale(0.6);
       }
       50% {
-        opacity: 0.9;
-        transform: scale(1);
+        opacity: 0.95;
+        transform: scale(1.1);
       }
     }
 
@@ -130,12 +129,11 @@ const entries = (await getCollection("diary")).sort(
       z-index: 1;
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 18px;
     }
 
     .db-book {
       position: relative;
-      /* 宽度同时受视口宽、视口高（保持 16:10.5 比例）、上限三重约束，大屏不空旷 */
       width: min(calc(100vw - 140px), calc((100vh - 170px) * 16 / 10.5), 1180px);
       aspect-ratio: 16 / 10.5;
       perspective: 2400px;
@@ -160,12 +158,15 @@ const entries = (await getCollection("diary")).sort(
       grid-template-columns: 1fr 1fr;
     }
 
+    /* 展开的内页 */
     .db-page {
       position: relative;
-      padding: clamp(16px, 2.8vw, 34px);
+      padding: clamp(16px, 2.8vw, 36px);
       overflow: hidden;
-      background: #faf5ea;
-      color: #403a31;
+      background-color: #fffef5;
+      background-image: repeating-linear-gradient(transparent, transparent 27px, #e8e6dc 28px);
+      color: #2c2c2c;
+      box-shadow: inset 0 0 30px rgba(120, 90, 40, 0.05);
     }
 
     .db-measure {
@@ -178,67 +179,115 @@ const entries = (await getCollection("diary")).sort(
     }
 
     .dark .db-page {
-      background: #242b38;
-      color: #d8d4c9;
+      background-color: #1e1e1e;
+      background-image: repeating-linear-gradient(transparent, transparent 27px, #2a2a2a 28px);
+      color: #fffef5;
     }
 
     .db-page.left {
-      border-radius: 12px 2px 2px 12px;
-      background-image: linear-gradient(to left, rgba(120, 90, 40, 0.16), transparent 12%);
+      border-radius: 8px 2px 2px 8px;
+      border: 2px dashed #2c2c2c;
+      border-right: none;
+      background-image:
+        linear-gradient(to left, rgba(0, 0, 0, 0.12), transparent 10%),
+        repeating-linear-gradient(transparent, transparent 27px, #e8e6dc 28px);
+      box-shadow: -4px 6px 18px rgba(0, 0, 0, 0.25);
     }
 
     .db-page.right {
-      border-radius: 2px 12px 12px 2px;
-      background-image: linear-gradient(to right, rgba(120, 90, 40, 0.16), transparent 12%);
+      border-radius: 2px 8px 8px 2px;
+      border: 2px dashed #2c2c2c;
+      border-left: 2px dashed #2c2c2c;
+      background-image:
+        linear-gradient(to right, rgba(0, 0, 0, 0.12), transparent 10%),
+        repeating-linear-gradient(transparent, transparent 27px, #e8e6dc 28px);
+      box-shadow: 4px 6px 18px rgba(0, 0, 0, 0.25);
     }
 
     .dark .db-page.left {
-      background-image: linear-gradient(to left, rgba(0, 0, 0, 0.5), transparent 12%);
+      border-color: #fffef5;
+      background-image:
+        linear-gradient(to left, rgba(0, 0, 0, 0.45), transparent 10%),
+        repeating-linear-gradient(transparent, transparent 27px, #2a2a2a 28px);
     }
 
     .dark .db-page.right {
-      background-image: linear-gradient(to right, rgba(0, 0, 0, 0.5), transparent 12%);
+      border-color: #fffef5;
+      background-image:
+        linear-gradient(to right, rgba(0, 0, 0, 0.45), transparent 10%),
+        repeating-linear-gradient(transparent, transparent 27px, #2a2a2a 28px);
     }
 
     .db-page h2 {
-      font-family:
-        system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       font-size: clamp(20px, 2.6vw, 30px);
       font-weight: 800;
       line-height: 1.35;
       margin: 0 0 14px;
+      display: inline-block;
+      border-bottom: 2px dashed #ff6b6b;
+      padding-bottom: 4px;
+      color: #2c2c2c;
+    }
+
+    .dark .db-page h2 {
+      color: #fffef5;
     }
 
     .db-page h3 {
-      font-family:
-        system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       font-size: clamp(15px, 1.8vw, 18px);
       font-weight: 700;
-      margin: 20px 0 6px;
+      margin: 18px 0 6px;
+      color: #ff6b6b;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .db-page h3::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      background: #4ecdc4;
+      border-radius: 1px;
+      transform: rotate(45deg);
     }
 
     .db-page p {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       font-size: clamp(13px, 1.5vw, 15.5px);
       line-height: 1.9;
       margin: 0 0 10px;
     }
 
+    /* 金句引用：心动便签纸质感 */
     .db-page blockquote {
-      border-left: 2px solid rgba(120, 90, 40, 0.5);
-      padding-left: 14px;
-      margin: 14px 0;
+      border: 2px dashed #ff6b6b;
+      background: #fff9e6;
+      border-radius: 4px;
+      box-shadow: 3px 3px 0px #4ecdc4;
+      padding: 12px 18px;
+      margin: 16px 0;
+      transform: rotate(-0.5deg);
     }
 
     .dark .db-page blockquote {
-      border-color: rgba(216, 212, 201, 0.4);
+      background: #2a251b;
+      border-color: #ffd93d;
     }
 
     .db-page blockquote p {
-      font-family:
-        system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       font-size: clamp(15px, 1.8vw, 18px);
-      font-weight: 600;
+      font-weight: 700;
+      color: #ff6b6b;
       margin: 0;
+    }
+
+    .dark .db-page blockquote p {
+      color: #ffd93d;
     }
 
     .db-left {
@@ -246,25 +295,33 @@ const entries = (await getCollection("diary")).sort(
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 12px;
+      gap: 14px;
       min-height: 100%;
     }
 
     .db-emoji {
       font-size: clamp(40px, 6vw, 68px);
       line-height: 1;
+      filter: drop-shadow(2px 2px 0px #ffd93d);
     }
 
     .db-date {
-      font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
-      font-size: clamp(18px, 2.4vw, 27px);
-      font-weight: 700;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: clamp(16px, 2.2vw, 24px);
+      font-weight: 800;
       letter-spacing: 0.05em;
+      border: 2px dashed #2c2c2c;
+      background: #ffd93d;
+      color: #2c2c2c;
+      padding: 3px 12px;
+      border-radius: 3px;
+      box-shadow: 2px 2px 0px #ff6b6b;
+      transform: rotate(-1deg);
     }
 
     .db-date-sm {
-      font-size: clamp(13px, 1.6vw, 16px);
-      opacity: 0.85;
+      font-size: clamp(12px, 1.5vw, 15px);
+      padding: 2px 8px;
     }
 
     .db-emoji-sm {
@@ -272,22 +329,26 @@ const entries = (await getCollection("diary")).sort(
     }
 
     .db-kicker {
-      font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
-      font-size: 12px;
-      letter-spacing: 0.3em;
-      opacity: 0.6;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.25em;
+      background: #4ecdc4;
+      color: #2c2c2c;
+      padding: 2px 8px;
+      border-radius: 2px;
+      border: 1px dashed #2c2c2c;
     }
 
+    /* 拍立得照片卡片 */
     .db-photo {
-      width: min(72%, 300px);
-      border-radius: 10px;
-      border: 6px solid #fffdf7;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+      width: min(75%, 290px);
+      border-radius: 4px;
+      border: 8px solid #fff;
+      border-bottom: 24px solid #fff;
+      box-shadow: 3px 4px 0px #4ecdc4, 0 10px 24px rgba(0, 0, 0, 0.25);
       transform: rotate(-2deg);
-    }
-
-    .dark .db-photo {
-      border-color: #171d27;
+      background: #fff;
     }
 
     .db-pageno {
@@ -297,10 +358,17 @@ const entries = (await getCollection("diary")).sort(
       right: 0;
       text-align: center;
       font-size: 11px;
-      opacity: 0.55;
-      font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+      font-weight: 700;
+      color: #2c2c2c;
+      opacity: 0.7;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
+    .dark .db-pageno {
+      color: #fffef5;
+    }
+
+    /* 封面设计（Cover） */
     .db-cover {
       position: absolute;
       inset: 0;
@@ -325,13 +393,17 @@ const entries = (await getCollection("diary")).sort(
       inset: 0;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
-      border-radius: 18px;
-      background:
-        radial-gradient(rgba(154, 106, 69, 0.055) 1px, transparent 1.6px),
-        linear-gradient(150deg, #fffaf2 0%, #ffedd9 52%, #ffddb9 100%);
-      background-size: 20px 20px, auto;
+      border-radius: 12px;
+      /* 温润手账牛皮纸底色 + 点阵颗粒 */
+      background-color: #faf3e3;
+      background-image:
+        radial-gradient(#d6c2a4 1.2px, transparent 1.6px),
+        linear-gradient(145deg, #fffcf5 0%, #faeed7 60%, #f4e3c3 100%);
+      background-size: 22px 22px, auto;
+      border: 3px dashed #8b5e3c;
       box-shadow:
-        0 24px 64px rgba(0, 0, 0, 0.45),
+        0 24px 60px rgba(0, 0, 0, 0.5),
+        6px 6px 0px rgba(139, 94, 60, 0.45),
         inset 0 1px 0 rgba(255, 255, 255, 0.9);
       display: flex;
       flex-direction: column;
@@ -340,137 +412,144 @@ const entries = (await getCollection("diary")).sort(
       gap: clamp(10px, 1.6vw, 18px);
       color: #3f2d1e;
       padding: 24px;
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
     }
 
+    .db-cover:hover .db-cover-face {
+      box-shadow:
+        0 28px 70px rgba(0, 0, 0, 0.55),
+        8px 8px 0px rgba(139, 94, 60, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    /* 书脊折痕压线 */
     .db-cover-face::before {
       content: "";
       position: absolute;
       top: 0;
       bottom: 0;
-      left: 14px;
-      width: 2px;
+      left: 18px;
+      width: 3px;
       border-radius: 2px;
-      background: rgba(122, 78, 46, 0.18);
+      background: rgba(139, 94, 60, 0.28);
     }
 
+    /* 右侧书页层叠厚度 */
     .db-cover-face::after {
       content: "";
       position: absolute;
       top: 8px;
       bottom: 8px;
       right: 4px;
-      width: 7px;
+      width: 8px;
       border-radius: 2px;
-      background: repeating-linear-gradient(to bottom, #fffdf8 0 2px, #f0e2cd 2px 3px);
+      background: repeating-linear-gradient(to bottom, #fffdf8 0 2px, #e2d1ba 2px 4px);
+      box-shadow: inset 1px 0 2px rgba(0, 0, 0, 0.15);
     }
 
-    /* 手账风内框 */
+    /* 顶部手绘和纸胶带 */
+    .db-cover-tape {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%) rotate(-1.5deg);
+      background-color: #ffd93d;
+      border: 1.5px dashed #2c2c2c;
+      padding: 3px 18px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #2c2c2c;
+      letter-spacing: 0.18em;
+      box-shadow: 2px 2px 0px rgba(44, 44, 44, 0.35);
+      z-index: 10;
+      border-radius: 2px;
+      pointer-events: none;
+    }
+
+    /* 手账内缩细框 */
     .db-cover-frame {
       position: absolute;
       inset: 13px;
-      border: 1.5px solid rgba(154, 106, 69, 0.38);
-      border-radius: 12px;
+      border: 1.5px solid rgba(139, 94, 60, 0.38);
+      border-radius: 8px;
       pointer-events: none;
     }
 
+    /* 四角小爱心装饰 */
     .db-cover-corner {
       position: absolute;
-      font-size: 12px;
+      font-size: 13px;
       line-height: 1;
-      color: rgba(154, 106, 69, 0.5);
+      color: rgba(226, 89, 75, 0.7);
       pointer-events: none;
     }
 
-    .db-cover-c1 {
-      top: 21px;
-      left: 25px;
-    }
-
-    .db-cover-c2 {
-      top: 21px;
-      right: 25px;
-    }
-
-    .db-cover-c3 {
-      bottom: 21px;
-      left: 25px;
-    }
-
-    .db-cover-c4 {
-      bottom: 21px;
-      right: 25px;
-    }
-
-    .db-cover-date {
-      font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
-      font-size: clamp(11px, 1.3vw, 13px);
-      letter-spacing: 0.3em;
-      color: #a57a55;
-    }
-
-    .db-cover-spark {
-      position: absolute;
-      font-size: 11px;
-      line-height: 1;
-      color: rgba(226, 89, 75, 0.8);
-      pointer-events: none;
-      animation: db-twinkle 3.2s ease-in-out infinite;
-    }
-
-    .db-cover-s1 {
-      top: -12px;
-      left: -16px;
-    }
-
-    .db-cover-s2 {
-      bottom: -10px;
-      right: -14px;
-      animation-delay: 1.6s;
-    }
+    .db-cover-c1 { top: 20px; left: 26px; }
+    .db-cover-c2 { top: 20px; right: 26px; }
+    .db-cover-c3 { bottom: 20px; left: 26px; }
+    .db-cover-c4 { bottom: 20px; right: 26px; }
 
     .db-cover-kicker {
-      font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
-      font-size: clamp(11px, 1.3vw, 13px);
-      letter-spacing: 0.4em;
-      color: #9a6a45;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: clamp(12px, 1.4vw, 14px);
+      font-weight: 700;
+      letter-spacing: 0.35em;
+      color: #8b5e3c;
     }
 
     .db-cover-title {
-      font-family:
-        system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      font-size: clamp(28px, 4.4vw, 46px);
-      font-weight: 800;
-      letter-spacing: 0.1em;
-      color: #3f2d1e;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: clamp(30px, 4.6vw, 48px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: #2c1e14;
+      text-shadow: 1px 1px 0px rgba(255, 255, 255, 0.9), 2px 2px 0px rgba(139, 94, 60, 0.15);
     }
 
+    /* 纪念日印章 */
+    .db-cover-date {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: clamp(11px, 1.3vw, 13px);
+      letter-spacing: 0.25em;
+      color: #ff6b6b;
+      font-weight: 800;
+      border: 1.5px dashed #ff6b6b;
+      background: rgba(255, 107, 107, 0.07);
+      padding: 2px 14px;
+      border-radius: 4px;
+      transform: rotate(-0.5deg);
+    }
+
+    /* 头像区域 */
     .db-cover-duo {
       position: relative;
       display: flex;
       align-items: center;
+      margin-top: 4px;
     }
 
     .db-cover-avatar {
-      width: clamp(64px, 8vw, 96px);
+      width: clamp(68px, 8.5vw, 100px);
       aspect-ratio: 1;
       border-radius: 50%;
       object-fit: cover;
       object-position: center;
       border: 3px solid #fff;
-      box-shadow: 0 8px 22px rgba(120, 70, 30, 0.28);
       background: #f7e8d8;
+      transition: transform 0.2s ease;
     }
 
-    /* 两个圆头像同一条中线对齐（之前一上一下的偏移去掉了） */
     .db-cover-a1 {
       object-position: 47% 48%;
       z-index: 1;
+      box-shadow: 0 6px 18px rgba(255, 107, 107, 0.35), 0 0 0 3px #ff6b6b;
     }
 
     .db-cover-a2 {
       object-position: 45% 55%;
-      margin-left: calc(clamp(64px, 8vw, 96px) * -0.32);
+      margin-left: calc(clamp(68px, 8.5vw, 100px) * -0.32);
       z-index: 2;
+      box-shadow: 0 6px 18px rgba(78, 205, 196, 0.35), 0 0 0 3px #4ecdc4;
     }
 
     .db-cover-heart {
@@ -478,34 +557,68 @@ const entries = (await getCollection("diary")).sort(
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
-      font-size: clamp(16px, 1.8vw, 22px);
-      color: #e2594b;
+      font-size: clamp(18px, 2.2vw, 26px);
+      color: #ff6b6b;
       z-index: 3;
-      text-shadow: 0 1px 0 #fff;
-      animation: db-beat 2.4s ease-in-out infinite;
+      text-shadow: 0 1px 0 #fff, 0 0 10px rgba(255, 107, 107, 0.6);
+      animation: db-beat 2.2s ease-in-out infinite;
     }
 
     @keyframes db-beat {
-      0%,
-      30%,
-      100% {
+      0%, 30%, 100% {
         transform: translate(-50%, -50%) scale(1);
       }
       10% {
-        transform: translate(-50%, -50%) scale(1.25);
+        transform: translate(-50%, -50%) scale(1.3);
       }
       20% {
-        transform: translate(-50%, -50%) scale(1.08);
+        transform: translate(-50%, -50%) scale(1.1);
       }
     }
 
-    .db-cover-hint {
-      font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
-      font-size: clamp(11px, 1.2vw, 12px);
-      letter-spacing: 0.4em;
-      color: #a57a55;
+    .db-cover-spark {
+      position: absolute;
+      font-size: 12px;
+      line-height: 1;
+      color: rgba(255, 217, 61, 0.9);
+      pointer-events: none;
+      animation: db-twinkle 3s ease-in-out infinite;
     }
 
+    .db-cover-s1 {
+      top: -14px;
+      left: -18px;
+    }
+
+    .db-cover-s2 {
+      bottom: -12px;
+      right: -16px;
+      animation-delay: 1.5s;
+    }
+
+    /* 翻开提示便签 */
+    .db-cover-hint {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: clamp(11px, 1.3vw, 13px);
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: #2c2c2c;
+      background: #fff;
+      border: 1.5px dashed #2c2c2c;
+      padding: 4px 18px;
+      border-radius: 20px;
+      box-shadow: 2px 2px 0px #4ecdc4;
+      margin-top: 4px;
+      transition: all 0.2s ease;
+    }
+
+    .db-cover:hover .db-cover-hint {
+      transform: scale(1.05);
+      box-shadow: 3px 3px 0px #ff6b6b;
+      background: #ffd93d;
+    }
+
+    /* 3D 翻页片 */
     .db-flipper {
       position: absolute;
       top: 0;
@@ -554,77 +667,102 @@ const entries = (await getCollection("diary")).sort(
     }
 
     @keyframes db-curl {
-      0% {
-        opacity: 0;
-      }
-      45% {
-        opacity: 1;
-      }
-      100% {
-        opacity: 0;
-      }
+      0% { opacity: 0; }
+      45% { opacity: 1; }
+      100% { opacity: 0; }
     }
 
     .db-flipper .db-fp-back {
       transform: rotateY(180deg);
     }
 
+    /* 手绘按键设计（Prev / Next） */
     .db-prev,
     .db-next {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      background: rgba(255, 255, 255, 0.12);
-      color: #fff;
-      font-size: 24px;
+      width: 48px;
+      height: 48px;
+      border-radius: 4px;
+      border: 2px dashed #2c2c2c;
+      background: #fffef5;
+      color: #2c2c2c;
+      font-size: 26px;
+      font-weight: 800;
       line-height: 1;
       cursor: pointer;
-      transition:
-        background 0.2s,
-        transform 0.2s;
+      box-shadow: 3px 3px 0px #ffd93d;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .db-prev:hover:not(:disabled),
     .db-next:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.22);
-      transform: scale(1.1);
+      box-shadow: 4px 4px 0px #4ecdc4;
+      transform: translate(-1px, -1px) rotate(-2deg);
+      background: #fff;
+    }
+
+    .db-prev:active:not(:disabled),
+    .db-next:active:not(:disabled) {
+      box-shadow: none;
+      transform: translate(2px, 2px);
     }
 
     .db-prev:disabled,
     .db-next:disabled {
       opacity: 0.35;
       cursor: default;
+      box-shadow: none;
     }
 
+    /* 指示器小木牌 */
     .db-indicator {
       position: relative;
       z-index: 1;
-      color: rgba(255, 255, 255, 0.85);
-      font-size: 13px;
-      letter-spacing: 0.22em;
-      min-width: 96px;
+      background: #fffef5;
+      color: #2c2c2c;
+      border: 1.5px dashed #2c2c2c;
+      border-radius: 3px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      padding: 4px 16px;
+      box-shadow: 2px 2px 0px #ff6b6b;
       text-align: center;
     }
 
+    /* 关闭按钮 */
     .db-close {
       position: absolute;
       z-index: 10;
       top: 18px;
       right: 20px;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      background: rgba(255, 255, 255, 0.12);
-      color: #fff;
-      font-size: 16px;
+      width: 42px;
+      height: 42px;
+      border-radius: 4px;
+      border: 2px dashed #2c2c2c;
+      background: #fffef5;
+      color: #2c2c2c;
+      font-size: 18px;
+      font-weight: 800;
       cursor: pointer;
-      transition: background 0.2s;
+      box-shadow: 3px 3px 0px #ff6b6b;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .db-close:hover {
-      background: rgba(255, 255, 255, 0.22);
+      box-shadow: 4px 4px 0px #ffd93d;
+      transform: translate(-1px, -1px) rotate(3deg);
+      background: #fff;
+    }
+
+    .db-close:active {
+      box-shadow: none;
+      transform: translate(2px, 2px);
     }
 
     @media (max-width: 640px) {
@@ -644,9 +782,9 @@ const entries = (await getCollection("diary")).sort(
 
       .db-prev,
       .db-next {
-        width: 38px;
-        height: 38px;
-        font-size: 20px;
+        width: 40px;
+        height: 40px;
+        font-size: 22px;
       }
     }
   </style>

@@ -1769,10 +1769,10 @@ export function AccountsPage() {
           {deviceStatus === "starting" ? <LoadingState className="min-h-28" /> : null}
           {deviceSession ? (
             <div className="space-y-4">
-              <div className="rounded-lg bg-muted/50 px-3 py-2.5">
+              <div className="rounded-sm bg-muted/50 px-3 py-2.5">
                 <span className="text-[11px] text-muted-foreground">{t("accounts.userCode")}</span>
                 <div className="mt-0.5 flex items-center justify-between gap-3">
-                  <code className="min-w-0 select-all font-mono text-xl font-semibold tracking-[0.08em] tabular-nums">{deviceSession.userCode}</code>
+                  <code className="min-w-0 select-all font-sans text-xl font-semibold tracking-[0.08em] tabular-nums">{deviceSession.userCode}</code>
                   <CopyButton value={deviceSession.userCode} className="-mr-1 size-7" onCopied={() => toast.success(t("common.copied"))} />
                 </div>
                 <p className="mt-2 text-[11px] leading-4 text-muted-foreground">{t("accounts.expiresAt", { time: formatDateTime(deviceSession.expiresAt, i18n.language) })}</p>
@@ -1820,7 +1820,7 @@ export function AccountsPage() {
             </div>
             <Textarea
               id="quick-account-tokens"
-              className="min-h-56 font-mono"
+              className="min-h-56 font-sans"
               autoComplete="off"
               spellCheck={false}
               value={quickImportTokens}
@@ -1885,7 +1885,7 @@ export function AccountsPage() {
                 <Label htmlFor="account-cloudflare-cookie">{t("settings.egress.cloudflareCookie")}</Label>
                 <Textarea
                   id="account-cloudflare-cookie"
-                  className="min-h-20 font-mono text-xs"
+                  className="min-h-20 font-sans text-xs"
                   autoComplete="new-password"
                   spellCheck={false}
                   disabled={clearCloudflareCookies}
@@ -2308,7 +2308,7 @@ function AccountMetricPanel({ icon, label, value, detail, detailItems, loading, 
   tone: string;
 }) {
   return (
-    <div className="min-h-28 rounded-lg bg-card p-4" aria-busy={loading}>
+    <div className="min-h-28 rounded-sm bg-card p-4" aria-busy={loading}>
       <div className="flex min-h-5 items-center justify-between gap-3">
         <span className="text-xs text-muted-foreground">{label}</span>
         <span className={cn("flex size-5 items-center justify-center [&_svg]:size-4", tone)}>{icon}</span>

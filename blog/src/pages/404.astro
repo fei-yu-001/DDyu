@@ -1,10 +1,24 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
-<BaseLayout title="页面未找到 · DDyu">
-  <h1 class="mb-4 text-2xl font-bold">404 · 页面未找到</h1>
-  <p class="text-slate-600 dark:text-slate-400">你要找的页面不存在或已被移动。</p>
-  <p class="mt-4">
-    <a href="/" class="underline">返回首页</a>
-  </p>
+<BaseLayout title="404 · 页面走丢啦">
+  <div class="relative pt-6 max-w-lg mx-auto">
+    <div class="rounded-sm bg-[#fffef5] border-2 border-dashed border-[#2c2c2c] shadow-[4px_4px_0px_#ff6b6b] p-8 text-center rotate-[-1deg]">
+      <div class="mx-auto size-16 rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#ffd93d] flex items-center justify-center font-bold text-2xl shadow-[2px_2px_0px_#4ecdc4] rotate-[6deg] mb-4">
+        404
+      </div>
+      <h1 class="font-sans text-2xl font-bold text-[#2c2c2c]">页面好像走丢了</h1>
+      <p class="mt-3 font-sans text-sm text-[#2c2c2c]/70 leading-relaxed">
+        笔记本里翻遍了也没找到这页，可能是撕掉了，或者搬家啦。
+      </p>
+      <div class="mt-6">
+        <a
+          href="/"
+          class="inline-block rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#2c2c2c] px-4 py-2 font-sans font-semibold text-[#fffef5] shadow-[3px_3px_0px_#ffd93d] transition-all hover:translate-x-[1px] hover:translate-y-[1px] active:shadow-none"
+        >
+          返回首页 ➔
+        </a>
+      </div>
+    </div>
+  </div>
 </BaseLayout>

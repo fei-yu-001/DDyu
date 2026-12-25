@@ -4,19 +4,48 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 const description = "关于本站：博客在根路径，创意工坊在 /studio。";
 ---
 <BaseLayout title="关于 · DDyu" description={description}>
-  <h1 class="mb-4 text-2xl font-bold">关于</h1>
-  <div class="space-y-3 text-slate-600 dark:text-slate-400">
-    <p>这里是 DDyu 的个人站点，由两部分组成：</p>
-    <ul class="list-disc space-y-1 pl-5">
-      <li>
-        <a href="/" class="underline">首页</a>：博客，文章用 Markdown 写作，静态发布。
-      </li>
-      <li>
-        <a href="/studio/" class="underline">创意工坊</a>：AI 创作工坊，支持对话、生图与图编。
-      </li>
-    </ul>
-    <p>
-      可通过 <a href="/rss.xml" class="underline">RSS</a> 订阅更新。
-    </p>
+  <div class="relative pt-2">
+    <!-- 胶带 -->
+    <div class="relative mx-auto -mb-3 z-10 w-24 h-5 bg-[#ffd93d] border border-dashed border-[#2c2c2c] rotate-[1deg] shadow-[2px_2px_0px_#2c2c2c]/40 flex items-center justify-center">
+      <span class="text-[10px] font-bold text-[#2c2c2c] tracking-wider uppercase">ABOUT</span>
+    </div>
+
+    <div class="rounded-sm bg-[#fffef5] border-2 border-dashed border-[#2c2c2c] shadow-[4px_4px_0px_#4ecdc4] p-6 sm:p-8 rotate-[-0.5deg]">
+      <h1 class="font-sans text-3xl font-bold text-[#2c2c2c] border-b-2 border-dashed border-[#ff6b6b] pb-2 inline-block">
+        关于本站
+      </h1>
+
+      <div class="mt-6 space-y-4 font-sans text-base text-[#2c2c2c]/85 leading-relaxed">
+        <p>这里是 DDyu（斐哥）的个人站点，就像一本随身携带的手绘笔记本，由两部分组成：</p>
+        
+        <div class="space-y-3 pl-2">
+          <div class="flex items-start gap-2">
+            <span class="mt-1.5 inline-block size-2 rounded-sm bg-[#4ecdc4] rotate-45 shrink-0"></span>
+            <div>
+              <a href="/" class="font-bold underline decoration-dashed decoration-[#ff6b6b] hover:text-[#ff6b6b]">首页博客</a>：
+              文章用 Markdown 记录，静态编译发布，记录工程思考、技术折腾与日常感悟。
+            </div>
+          </div>
+
+          <div class="flex items-start gap-2">
+            <span class="mt-1.5 inline-block size-2 rounded-sm bg-[#ff6b6b] rotate-45 shrink-0"></span>
+            <div>
+              <a href="/studio/" class="font-bold underline decoration-dashed decoration-[#ffd93d] hover:text-[#ff6b6b]">创意工坊</a>：
+              AI 创作控制台，支持文生图、画廊与会话创作，七七随时在这里陪着。
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-4 mt-4 border-t-2 border-dashed border-[#2c2c2c]/20 flex items-center justify-between flex-wrap gap-2 text-sm">
+          <span>欢迎订阅随笔更新：</span>
+          <a
+            href="/rss.xml"
+            class="rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#ffd93d] px-3 py-1 font-bold text-[#2c2c2c] shadow-[2px_2px_0px_#ff6b6b] transition-all hover:translate-x-[1px] hover:translate-y-[1px]"
+          >
+            RSS 订阅 ➔
+          </a>
+        </div>
+      </div>
+    </div>
   </div>
 </BaseLayout>

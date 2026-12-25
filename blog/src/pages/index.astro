@@ -9,25 +9,68 @@ const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
 const description = "DDyu 的个人博客：工程、工具与日常记录。";
 ---
 <BaseLayout title="DDyu" description={description}>
-  <section class="mb-12">
-    <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">DDyu</h1>
-    <p class="mt-4 text-lg text-slate-600 dark:text-slate-400">工程、工具与日常记录。</p>
-    <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-base">
-      <a href="/studio/" class="font-medium underline underline-offset-4 hover:opacity-70">创意工坊 →</a>
-      <a href="/about/" class="underline underline-offset-4 hover:opacity-70">关于</a>
-      <a href="/rss.xml" class="underline underline-offset-4 hover:opacity-70">RSS</a>
+  <!-- Hero 手绘便签卡片 -->
+  <section class="relative mb-12 pt-2">
+    <!-- 胶带装饰 -->
+    <div class="relative mx-auto -mb-3 z-10 w-28 h-6 bg-[#ffd93d] border border-dashed border-[#2c2c2c] rotate-[-2deg] shadow-[2px_2px_0px_#2c2c2c]/40 flex items-center justify-center">
+      <span class="text-[10px] font-bold text-[#2c2c2c] tracking-widest uppercase">NOTES</span>
+    </div>
+    <div class="rounded-sm bg-[#fffef5] border-2 border-dashed border-[#2c2c2c] shadow-[4px_4px_0px_#4ecdc4] p-6 sm:p-8 rotate-[-0.5deg]">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="font-sans text-4xl sm:text-5xl font-bold tracking-tight text-[#2c2c2c]">
+          DDyu
+        </h1>
+        <span class="rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#ffd93d] px-2.5 py-1 text-xs font-bold text-[#2c2c2c] shadow-[2px_2px_0px_#ff6b6b] rotate-[1.5deg]">
+          手绘便签本
+        </span>
+      </div>
+      <p class="mt-4 font-sans text-base sm:text-lg text-[#2c2c2c]/80 leading-relaxed">
+        工程、工具与日常记录。随手写写画画，做最真实的事。
+      </p>
+      <div class="mt-6 flex flex-wrap items-center gap-3">
+        <a
+          href="/studio/"
+          class="rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#ff6b6b] px-4 py-2 font-sans font-semibold text-[#fffef5] shadow-[3px_3px_0px_#4ecdc4] transition-all duration-200 hover:translate-x-[1px] hover:translate-y-[1px] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+        >
+          创意工坊 →
+        </a>
+        <a
+          href="/about/"
+          class="rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#fffef5] px-3.5 py-2 font-sans font-semibold text-[#2c2c2c] shadow-[3px_3px_0px_#ffd93d] transition-all duration-200 hover:translate-x-[1px] hover:translate-y-[1px] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+        >
+          关于
+        </a>
+        <a
+          href="/rss.xml"
+          class="rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#fffef5] px-3.5 py-2 font-sans font-semibold text-[#2c2c2c] shadow-[3px_3px_0px_#ffd93d] transition-all duration-200 hover:translate-x-[1px] hover:translate-y-[1px] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+        >
+          RSS
+        </a>
+      </div>
     </div>
   </section>
-  <h2 class="mb-2 text-2xl font-bold">文章</h2>
+
+  <!-- 文章列表标题 -->
+  <div class="mb-6 flex items-center justify-between">
+    <h2 class="inline-block font-sans text-2xl font-bold text-[#2c2c2c] border-b-2 border-dashed border-[#ff6b6b] pb-1 rotate-[-1deg]">
+      文章记录
+    </h2>
+    <span class="text-xs font-semibold text-[#2c2c2c]/60">
+      共 {posts.length} 篇
+    </span>
+  </div>
+
   {
     posts.length > 0 ? (
-      <div class="divide-y divide-slate-200 dark:divide-slate-800">
-        {posts.map((post) => (
-          <PostCard post={post} />
+      <div class="space-y-6">
+        {posts.map((post, idx) => (
+          <PostCard post={post} index={idx} />
         ))}
       </div>
     ) : (
-      <p class="text-slate-500 dark:text-slate-400">还没有文章。</p>
+      <div class="rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#fffef5] p-8 text-center shadow-[3px_3px_0px_#4ecdc4]">
+        <p class="font-sans text-base text-[#2c2c2c]/60">还没有文章记录。</p>
+      </div>
     )
   }
 </BaseLayout>

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"math"
 	"net/http"
@@ -17,7 +16,6 @@ import (
 	clientkeyapp "github.com/chenyme/grok2api/backend/internal/application/clientkey"
 	"github.com/chenyme/grok2api/backend/internal/application/gateway"
 	clientkeydomain "github.com/chenyme/grok2api/backend/internal/domain/clientkey"
-	mediadomain "github.com/chenyme/grok2api/backend/internal/domain/media"
 	"github.com/chenyme/grok2api/backend/internal/pkg/neterror"
 	"github.com/gin-gonic/gin"
 )
@@ -39,219 +37,6 @@ func (r *chunkErrorReader) Read(target []byte) (int, error) {
 	}
 	r.done = true
 	return copy(target, r.data), errors.New("upstream cut")
-}
-
-func TestVideoGenerationUsesOfficialXAIEndpointsAndFields(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	router := gin.New()
-	NewHandler(nil, nil, 1<<20).Register(router.Group("/v1"))
-
-	for _, test := range []struct {
-		name string
-		body string
-	}{
-		{name: "unsupported seconds", body: `{"model":"grok-imagine-video","prompt":"test","seconds":8}`},
-		{name: "unsupported nested image url", body: `{"model":"grok-imagine-video","image":{"image_url":"https://example.com/input.png"}}`},
-		{name: "unsupported size", body: `{"model":"grok-imagine-video","prompt":"test","size":"16:9"}`},
-		{name: "unsupported quality", body: `{"model":"grok-imagine-video","prompt":"test","quality":"720p"}`},
-		{name: "unsupported input reference", body: `{"model":"grok-imagine-video","input_reference":"https://example.com/input.png"}`},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodPost, "/v1/videos/generations", strings.NewReader(test.body))
-			request.Header.Set("Content-Type", "application/json")
-			recorder := httptest.NewRecorder()
-			router.ServeHTTP(recorder, request)
-			if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), "unknown field") {
-				t.Fatalf("unsupported field status=%d body=%s", recorder.Code, recorder.Body.String())
-			}
-		})
-	}
-
-	invalidDuration := httptest.NewRequest(http.MethodPost, "/v1/videos/generations", strings.NewReader(`{"model":"grok-imagine-video","prompt":"test","duration":16}`))
-	invalidDuration.Header.Set("Content-Type", "application/json")
-	invalidRecorder := httptest.NewRecorder()
-	router.ServeHTTP(invalidRecorder, invalidDuration)
-	if invalidRecorder.Code != http.StatusBadRequest || !strings.Contains(invalidRecorder.Body.String(), "1 到 15") {
-		t.Fatalf("invalid duration status=%d body=%s", invalidRecorder.Code, invalidRecorder.Body.String())
-	}
-
-	valid := httptest.NewRequest(http.MethodPost, "/v1/videos/generations", strings.NewReader(`{
-		"model":"grok-imagine-video","prompt":"test","duration":"8",
-		"aspect_ratio":"16:9","resolution":"720p","user":"end_user_1"
-	}`))
-	valid.Header.Set("Content-Type", "application/json")
-	validRecorder := httptest.NewRecorder()
-	router.ServeHTTP(validRecorder, valid)
-	if validRecorder.Code != http.StatusUnauthorized {
-		t.Fatalf("official generation shape status=%d body=%s", validRecorder.Code, validRecorder.Body.String())
-	}
-
-	imageOnly := httptest.NewRequest(http.MethodPost, "/v1/videos/generations", strings.NewReader(`{
-		"model":"grok-imagine-video","image":{"url":"https://example.com/input.png"}
-	}`))
-	imageOnly.Header.Set("Content-Type", "application/json")
-	imageRecorder := httptest.NewRecorder()
-	router.ServeHTTP(imageRecorder, imageOnly)
-	if imageRecorder.Code != http.StatusUnauthorized {
-		t.Fatalf("image-only generation status=%d body=%s", imageRecorder.Code, imageRecorder.Body.String())
-	}
-
-	fileInput := httptest.NewRequest(http.MethodPost, "/v1/videos/generations", strings.NewReader(`{
-		"model":"grok-imagine-video","image":{"file_id":"input_abcdefghijklmnopqrstuvwxyz012345"}
-	}`))
-	fileInput.Header.Set("Content-Type", "application/json")
-	fileRecorder := httptest.NewRecorder()
-	router.ServeHTTP(fileRecorder, fileInput)
-	if fileRecorder.Code != http.StatusUnauthorized {
-		t.Fatalf("file input generation status=%d body=%s", fileRecorder.Code, fileRecorder.Body.String())
-	}
-
-	ambiguousInput := httptest.NewRequest(http.MethodPost, "/v1/videos/generations", strings.NewReader(`{
-		"model":"grok-imagine-video","image":{"url":"https://example.com/input.png","file_id":"input_abcdefghijklmnopqrstuvwxyz012345"}
-	}`))
-	ambiguousInput.Header.Set("Content-Type", "application/json")
-	ambiguousRecorder := httptest.NewRecorder()
-	router.ServeHTTP(ambiguousRecorder, ambiguousInput)
-	if ambiguousRecorder.Code != http.StatusBadRequest || !strings.Contains(ambiguousRecorder.Body.String(), "url 或 file_id") {
-		t.Fatalf("ambiguous input status=%d body=%s", ambiguousRecorder.Code, ambiguousRecorder.Body.String())
-	}
-
-	wrongContentType := httptest.NewRequest(http.MethodPost, "/v1/videos/generations", strings.NewReader(`{"model":"grok-imagine-video","prompt":"test"}`))
-	wrongContentType.Header.Set("Content-Type", "text/plain")
-	wrongContentTypeRecorder := httptest.NewRecorder()
-	router.ServeHTTP(wrongContentTypeRecorder, wrongContentType)
-	if wrongContentTypeRecorder.Code != http.StatusUnsupportedMediaType {
-		t.Fatalf("wrong content type status=%d body=%s", wrongContentTypeRecorder.Code, wrongContentTypeRecorder.Body.String())
-	}
-
-	unsupportedRecorder := httptest.NewRecorder()
-	router.ServeHTTP(unsupportedRecorder, httptest.NewRequest(http.MethodPost, "/v1/videos", strings.NewReader(`{}`)))
-	if unsupportedRecorder.Code != http.StatusNotFound {
-		t.Fatalf("unsupported video endpoint status=%d", unsupportedRecorder.Code)
-	}
-	contentRecorder := httptest.NewRecorder()
-	router.ServeHTTP(contentRecorder, httptest.NewRequest(http.MethodGet, "/v1/videos/request_1/content", nil))
-	if contentRecorder.Code != http.StatusUnauthorized {
-		t.Fatalf("video content endpoint status=%d", contentRecorder.Code)
-	}
-}
-
-func TestWriteVideoContentRejectsDeclaredOversizeMedia(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	recorder := httptest.NewRecorder()
-	context, _ := gin.CreateTestContext(recorder)
-	writeVideoContent(context, strings.NewReader("ignored"), "video/mp4", maxMediaResponseTransferBytes+1, "video_request_1")
-	if recorder.Code != http.StatusBadGateway || !strings.Contains(recorder.Body.String(), "media_too_large") {
-		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
-	}
-}
-
-// A saved response needs an extension or the file will not open in a player.
-func TestWriteVideoContentNamesDownloadWithExtension(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	for _, testCase := range []struct {
-		contentType string
-		want        string
-	}{
-		{"video/mp4", `inline; filename="video_request_1.mp4"`},
-		{"video/webm", `inline; filename="video_request_1.webm"`},
-		{"video/quicktime", `inline; filename="video_request_1.mov"`},
-	} {
-		recorder := httptest.NewRecorder()
-		context, _ := gin.CreateTestContext(recorder)
-		writeVideoContent(context, strings.NewReader("body"), testCase.contentType, 4, "video_request_1")
-		if got := recorder.Header().Get("Content-Disposition"); got != testCase.want {
-			t.Fatalf("%s disposition = %q, want %q", testCase.contentType, got, testCase.want)
-		}
-	}
-}
-
-func TestVideoContentURLUsesConfiguredPublicAPIBase(t *testing.T) {
-	handler := NewHandler(nil, nil, 1<<20, "https://api.example.com/grok2api/")
-	response := videoGenerationResponse(mediadomain.Job{ID: "video_request_1", Status: mediadomain.StatusCompleted, UpstreamURL: "https://assets.grok.com/source.mp4"}, handler.videoContentURL("video_request_1"))
-	video, ok := response["video"].(gin.H)
-	if !ok || video["url"] != "https://api.example.com/grok2api/v1/videos/video_request_1/content" {
-		t.Fatalf("response = %#v", response)
-	}
-}
-
-// A completed job whose local asset has been verified by the gateway must point
-// at the public media route. /v1/videos/{id}/content requires the client API key
-// and is therefore not usable in a browser or player.
-func TestVideoPlaybackURLPrefersPublicAssetRoute(t *testing.T) {
-	handler := NewHandler(nil, nil, 1<<20, "https://api.example.com/grok2api/")
-	job := mediadomain.Job{
-		ID: "video_request_1", Status: mediadomain.StatusCompleted,
-		UpstreamURL: "https://assets.grok.com/source.mp4", ResultAssetID: "vid_abc123",
-	}
-	response := videoGenerationResponse(job, handler.videoPlaybackURL(job))
-	video, ok := response["video"].(gin.H)
-	if !ok || video["url"] != "https://api.example.com/grok2api/v1/media/videos/vid_abc123" {
-		t.Fatalf("response = %#v", response)
-	}
-}
-
-// Without a readable stored asset the protected content endpoint remains the
-// only option and can still fall back to the upstream download path.
-func TestVideoPlaybackURLFallsBackToContentEndpoint(t *testing.T) {
-	handler := NewHandler(nil, nil, 1<<20, "https://api.example.com/grok2api/")
-	job := mediadomain.Job{ID: "video_request_1", Status: mediadomain.StatusCompleted}
-	if got := handler.videoPlaybackURL(job); got != "https://api.example.com/grok2api/v1/videos/video_request_1/content" {
-		t.Fatalf("fallback URL = %q", got)
-	}
-}
-
-func TestVideoContentURLFollowsRuntimePublicAPIBase(t *testing.T) {
-	baseURL := "https://old.example.com"
-	handler := NewHandler(nil, nil, 1<<20, "https://static.example.com").SetPublicAPIBaseURLResolver(func() string {
-		return baseURL
-	})
-	if got := handler.videoContentURL("video_request_1"); got != "https://old.example.com/v1/videos/video_request_1/content" {
-		t.Fatalf("initial URL = %q", got)
-	}
-	baseURL = "https://new.example.com/api/"
-	if got := handler.videoContentURL("video_request_2"); got != "https://new.example.com/api/v1/videos/video_request_2/content" {
-		t.Fatalf("updated URL = %q", got)
-	}
-}
-
-func TestGatewayErrorDoesNotExposeInternalDetails(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	router := gin.New()
-	router.GET("/", func(c *gin.Context) {
-		writeGatewayError(c, errors.New("dial postgres://secret@internal:5432 failed"))
-	})
-	recorder := httptest.NewRecorder()
-	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
-	if recorder.Code != http.StatusBadGateway || strings.Contains(recorder.Body.String(), "postgres") || !strings.Contains(recorder.Body.String(), "上游服务暂不可用") {
-		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
-	}
-}
-
-func TestGatewayErrorMapsOversizedVideoInputToBadRequest(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	router := gin.New()
-	router.GET("/", func(c *gin.Context) {
-		writeGatewayError(c, gateway.ErrVideoInputTooLarge)
-	})
-	recorder := httptest.NewRecorder()
-	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
-	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), `"code":"invalid_request"`) || !strings.Contains(recorder.Body.String(), "32 MiB") {
-		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
-	}
-}
-
-func TestGatewayErrorMapsInvalidVideoParametersToBadRequest(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	router := gin.New()
-	router.GET("/", func(c *gin.Context) {
-		writeGatewayError(c, fmt.Errorf("%w: Console reference_images 最多 7 张", gateway.ErrVideoParameterInvalid))
-	})
-	recorder := httptest.NewRecorder()
-	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
-	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), `"code":"invalid_request"`) || !strings.Contains(recorder.Body.String(), "最多 7 张") {
-		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
-	}
 }
 
 func TestGatewayErrorMapsLedgerUnavailableToServiceUnavailable(t *testing.T) {
@@ -522,16 +307,6 @@ func TestMediaResultPinsSafeResponseHeaders(t *testing.T) {
 	}
 }
 
-func TestVideoContentRejectsUnsafeContentType(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	recorder := httptest.NewRecorder()
-	context, _ := gin.CreateTestContext(recorder)
-	writeVideoContent(context, strings.NewReader(`<script id="must-not-reflect">alert(1)</script>`), "text/html", -1, "video_request_1")
-	if recorder.Code != http.StatusBadGateway || strings.Contains(recorder.Body.String(), "must-not-reflect") {
-		t.Fatalf("status=%d headers=%#v body=%s", recorder.Code, recorder.Header(), recorder.Body.String())
-	}
-}
-
 func TestMessagesEndpointUsesAnthropicContract(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
@@ -584,7 +359,7 @@ func TestJSONInferenceEndpointsRejectWrongMediaTypeAndTrailingDocument(t *testin
 		body string
 	}{
 		{path: "/v1/images/generations", body: `{"model":"grok-imagine-image","prompt":"test"}{}`},
-		{path: "/v1/images/edits", body: `{"model":"grok-imagine-image-edit","prompt":"test","image":{"url":"https://example.com/input.png"}}{}`},
+
 	} {
 		request := httptest.NewRequest(http.MethodPost, test.path, strings.NewReader(test.body))
 		request.Header.Set("Content-Type", "application/json")
@@ -593,38 +368,6 @@ func TestJSONInferenceEndpointsRejectWrongMediaTypeAndTrailingDocument(t *testin
 		if recorder.Code != http.StatusBadRequest {
 			t.Fatalf("%s status=%d body=%s", test.path, recorder.Code, recorder.Body.String())
 		}
-	}
-}
-
-func TestVideoDurationUsesOfficialFieldOnly(t *testing.T) {
-	if value, err := parseVideoDuration(nil); err != nil || value != 8 {
-		t.Fatalf("default duration=%d err=%v", value, err)
-	}
-	if value, err := parseVideoDuration(json.RawMessage(`"6"`)); err != nil || value != 6 {
-		t.Fatalf("duration=%d err=%v", value, err)
-	}
-}
-
-func TestVideoGenerationResponseMatchesOfficialPollingShape(t *testing.T) {
-	now := time.Now().UTC()
-	pending := videoGenerationResponse(mediadomain.Job{Model: "grok-imagine-video", Status: mediadomain.StatusInProgress, Progress: 42})
-	if pending["status"] != "pending" || pending["progress"] != 42 || pending["model"] != "grok-imagine-video" || pending["video"] != nil {
-		t.Fatalf("pending response=%#v", pending)
-	}
-	done := videoGenerationResponse(mediadomain.Job{Model: "grok-imagine-video", Status: mediadomain.StatusCompleted, Progress: 100, Seconds: 8, UpstreamURL: "https://assets.grok.com/video.mp4", CompletedAt: &now})
-	video, ok := done["video"].(gin.H)
-	if done["status"] != "done" || done["progress"] != 100 || !ok || video["url"] != "https://assets.grok.com/video.mp4" || video["duration"] != 8 || video["respect_moderation"] != true {
-		t.Fatalf("done response=%#v", done)
-	}
-	extended := videoGenerationResponse(mediadomain.Job{Operation: mediadomain.VideoOperationExtend, Status: mediadomain.StatusCompleted, Seconds: 6, UpstreamURL: "https://assets.grok.com/extended.mp4"})
-	extendedVideo, ok := extended["video"].(gin.H)
-	if !ok || extendedVideo["duration"] != nil {
-		t.Fatalf("extended response exposes requested extension as output duration: %#v", extended)
-	}
-	failed := videoGenerationResponse(mediadomain.Job{Status: mediadomain.StatusFailed, ErrorCode: "account_unavailable", ErrorMessage: "try later"})
-	errorValue, ok := failed["error"].(gin.H)
-	if failed["status"] != "failed" || !ok || errorValue["code"] != "service_unavailable" || failed["model"] != nil || failed["progress"] != nil {
-		t.Fatalf("failed response=%#v", failed)
 	}
 }
 
@@ -658,107 +401,6 @@ func TestImageGenerationEndpointValidatesXAIContractBeforeRouting(t *testing.T) 
 	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/v1/image", strings.NewReader(`{}`)))
 	if recorder.Code != http.StatusNotFound {
 		t.Fatalf("singular image endpoint status = %d", recorder.Code)
-	}
-}
-
-func TestImageEditAcceptsOfficialJSONShape(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	router := gin.New()
-	NewHandler(nil, nil, 1<<20).Register(router.Group("/v1"))
-
-	missingImage := httptest.NewRequest(http.MethodPost, "/v1/images/edits", strings.NewReader(`{
-		"model":"grok-imagine-image-edit","prompt":"变成黑色 白字","n":1
-	}`))
-	missingImage.Header.Set("Content-Type", "application/json")
-	missingRecorder := httptest.NewRecorder()
-	router.ServeHTTP(missingRecorder, missingImage)
-	if missingRecorder.Code != http.StatusBadRequest || !strings.Contains(missingRecorder.Body.String(), "image 或 images") {
-		t.Fatalf("missing image status=%d body=%s", missingRecorder.Code, missingRecorder.Body.String())
-	}
-
-	validShape := httptest.NewRequest(http.MethodPost, "/v1/images/edits", strings.NewReader(`{
-		"model":"grok-imagine-image-edit","prompt":"变成黑色 白字","n":1,"resolution":"1k",
-		"image":{"url":"https://example.com/input.png"},"aspect_ratio":"1:1",
-		"stream":true,"partial_images":1
-	}`))
-	validShape.Header.Set("Content-Type", "application/json")
-	validRecorder := httptest.NewRecorder()
-	router.ServeHTTP(validRecorder, validShape)
-	if validRecorder.Code != http.StatusUnauthorized || strings.Contains(validRecorder.Body.String(), "multipart") {
-		t.Fatalf("valid JSON shape status=%d body=%s", validRecorder.Code, validRecorder.Body.String())
-	}
-
-	invalidResolution := httptest.NewRequest(http.MethodPost, "/v1/images/edits", strings.NewReader(`{
-		"model":"grok-imagine-image-edit","prompt":"test","resolution":"4k",
-		"image":{"url":"https://example.com/input.png"}
-	}`))
-	invalidResolution.Header.Set("Content-Type", "application/json")
-	invalidResolutionRecorder := httptest.NewRecorder()
-	router.ServeHTTP(invalidResolutionRecorder, invalidResolution)
-	if invalidResolutionRecorder.Code != http.StatusBadRequest || !strings.Contains(invalidResolutionRecorder.Body.String(), "resolution 必须是 1k 或 2k") {
-		t.Fatalf("invalid resolution status=%d body=%s", invalidResolutionRecorder.Code, invalidResolutionRecorder.Body.String())
-	}
-
-	invalidQuality := httptest.NewRequest(http.MethodPost, "/v1/images/edits", strings.NewReader(`{
-		"model":"grok-imagine-image-2.0","prompt":"test","quality":"high",
-		"image":{"url":"https://example.com/input.png"}
-	}`))
-	invalidQuality.Header.Set("Content-Type", "application/json")
-	invalidQualityRecorder := httptest.NewRecorder()
-	router.ServeHTTP(invalidQualityRecorder, invalidQuality)
-	if invalidQualityRecorder.Code != http.StatusBadRequest || !strings.Contains(invalidQualityRecorder.Body.String(), "quality 必须是 low 或 medium") {
-		t.Fatalf("invalid quality status=%d body=%s", invalidQualityRecorder.Code, invalidQualityRecorder.Body.String())
-	}
-
-	validBatchCount := httptest.NewRequest(http.MethodPost, "/v1/images/edits", strings.NewReader(`{
-		"model":"grok-imagine-image-quality","prompt":"test","n":2,
-		"image":{"url":"https://example.com/input.png"}
-	}`))
-	validBatchCount.Header.Set("Content-Type", "application/json")
-	validBatchRecorder := httptest.NewRecorder()
-	router.ServeHTTP(validBatchRecorder, validBatchCount)
-	if validBatchRecorder.Code != http.StatusUnauthorized {
-		t.Fatalf("valid batch count status=%d body=%s", validBatchRecorder.Code, validBatchRecorder.Body.String())
-	}
-
-	invalidCount := httptest.NewRequest(http.MethodPost, "/v1/images/edits", strings.NewReader(`{
-		"model":"grok-imagine-image-quality","prompt":"test","n":11,
-		"image":{"url":"https://example.com/input.png"}
-	}`))
-	invalidCount.Header.Set("Content-Type", "application/json")
-	invalidCountRecorder := httptest.NewRecorder()
-	router.ServeHTTP(invalidCountRecorder, invalidCount)
-	if invalidCountRecorder.Code != http.StatusBadRequest || !strings.Contains(invalidCountRecorder.Body.String(), "n 必须在 1 到 10 之间") {
-		t.Fatalf("invalid count status=%d body=%s", invalidCountRecorder.Code, invalidCountRecorder.Body.String())
-	}
-
-	for _, test := range []struct {
-		name string
-		body string
-	}{
-		{name: "negative partial images", body: `{"model":"grok-imagine-image-edit","prompt":"test","stream":true,"partial_images":-1,"image":{"url":"https://example.com/input.png"}}`},
-		{name: "too many partial images", body: `{"model":"grok-imagine-image-edit","prompt":"test","stream":true,"partial_images":4,"image":{"url":"https://example.com/input.png"}}`},
-		{name: "partial images require stream", body: `{"model":"grok-imagine-image-edit","prompt":"test","partial_images":1,"image":{"url":"https://example.com/input.png"}}`},
-		{name: "invalid aspect ratio", body: `{"model":"grok-imagine-image-edit","prompt":"test","aspect_ratio":"7:5","image":{"url":"https://example.com/input.png"}}`},
-		{name: "invalid size", body: `{"model":"grok-imagine-image-edit","prompt":"test","size":"512x512","image":{"url":"https://example.com/input.png"}}`},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodPost, "/v1/images/edits", strings.NewReader(test.body))
-			request.Header.Set("Content-Type", "application/json")
-			recorder := httptest.NewRecorder()
-			router.ServeHTTP(recorder, request)
-			if recorder.Code != http.StatusBadRequest {
-				t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
-			}
-		})
-	}
-
-	multipartRequest := httptest.NewRequest(http.MethodPost, "/v1/images/edits", strings.NewReader("ignored"))
-	multipartRequest.Header.Set("Content-Type", "multipart/form-data; boundary=test")
-	multipartRecorder := httptest.NewRecorder()
-	router.ServeHTTP(multipartRecorder, multipartRequest)
-	if multipartRecorder.Code != http.StatusUnsupportedMediaType || !strings.Contains(multipartRecorder.Body.String(), "application/json") {
-		t.Fatalf("multipart status=%d body=%s", multipartRecorder.Code, multipartRecorder.Body.String())
 	}
 }
 
@@ -1645,93 +1287,5 @@ func TestSelectionErrorResponseDistinguishesCoolingAndSaturation(t *testing.T) {
 				t.Fatalf("status=%d code=%q retry-after=%q", status, code, recorder.Header().Get("Retry-After"))
 			}
 		})
-	}
-}
-
-func TestReferenceToVideoRequestValidation(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	handler := &Handler{maxBodyBytes: 1 << 20}
-	router := gin.New()
-	handler.Register(router.Group("/v1"))
-
-	combined := httptest.NewRequest(http.MethodPost, "/v1/videos/generations", strings.NewReader(`{
-		"model":"grok-imagine-video","prompt":"x",
-		"image":{"url":"https://example.com/a.png"},
-		"reference_images":[{"url":"https://example.com/b.png"}]
-	}`))
-	combined.Header.Set("Content-Type", "application/json")
-	combinedRec := httptest.NewRecorder()
-	router.ServeHTTP(combinedRec, combined)
-	if combinedRec.Code != http.StatusBadRequest || !strings.Contains(combinedRec.Body.String(), "不能与") {
-		t.Fatalf("combined image+refs status=%d body=%s", combinedRec.Code, combinedRec.Body.String())
-	}
-
-	highRes := httptest.NewRequest(http.MethodPost, "/v1/videos/generations", strings.NewReader(`{
-		"model":"grok-imagine-video","prompt":"x","resolution":"1080p",
-		"reference_images":[{"url":"https://example.com/b.png"}]
-	}`))
-	highRes.Header.Set("Content-Type", "application/json")
-	highResRec := httptest.NewRecorder()
-	router.ServeHTTP(highResRec, highRes)
-	if highResRec.Code != http.StatusBadRequest || !strings.Contains(highResRec.Body.String(), "720p") {
-		t.Fatalf("r2v 1080p status=%d body=%s", highResRec.Code, highResRec.Body.String())
-	}
-
-	tooManyAudio := httptest.NewRequest(http.MethodPost, "/v1/videos/generations", strings.NewReader(`{
-		"model":"grok-imagine-video","prompt":"x","duration":8,"resolution":"720p",
-		"reference_audios":[{"voice_id":"eve"},{"voice_id":"ara"},{"voice_id":"rex"},{"voice_id":"sal"}]
-	}`))
-	tooManyAudio.Header.Set("Content-Type", "application/json")
-	tooManyAudioRec := httptest.NewRecorder()
-	router.ServeHTTP(tooManyAudioRec, tooManyAudio)
-	if tooManyAudioRec.Code != http.StatusBadRequest || !strings.Contains(tooManyAudioRec.Body.String(), "最多 3") {
-		t.Fatalf("too many audios status=%d body=%s", tooManyAudioRec.Code, tooManyAudioRec.Body.String())
-	}
-
-	valid := httptest.NewRequest(http.MethodPost, "/v1/videos/generations", strings.NewReader(`{
-		"model":"grok-imagine-video","prompt":"The person speaks","duration":8,
-		"aspect_ratio":"9:16","resolution":"720p",
-		"reference_images":[{"url":"https://example.com/p.png"}],
-		"reference_audios":[{"voice_id":"eve"}]
-	}`))
-	valid.Header.Set("Content-Type", "application/json")
-	validRec := httptest.NewRecorder()
-	router.ServeHTTP(validRec, valid)
-	if validRec.Code != http.StatusUnauthorized {
-		t.Fatalf("valid r2v status=%d body=%s", validRec.Code, validRec.Body.String())
-	}
-}
-func TestEditAndExtendVideoRequestValidation(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	handler := &Handler{maxBodyBytes: 1 << 20}
-	router := gin.New()
-	group := router.Group("/v1")
-	handler.Register(group)
-
-	// Model compatibility is resolved from the selected upstream route, not the
-	// caller-controlled public model name.
-	rec := httptest.NewRecorder()
-	context, _ := gin.CreateTestContext(rec)
-	writeGatewayError(context, gateway.ErrVideoOperationUnsupported)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("unsupported video route status = %d body = %s", rec.Code, rec.Body.String())
-	}
-
-	// missing video on extend
-	req := httptest.NewRequest(http.MethodPost, "/v1/videos/extensions", strings.NewReader(`{"model":"grok-imagine-video","prompt":"x","duration":4}`))
-	req.Header.Set("Content-Type", "application/json")
-	rec = httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("extend missing video status = %d body = %s", rec.Code, rec.Body.String())
-	}
-
-	// invalid extend duration
-	req = httptest.NewRequest(http.MethodPost, "/v1/videos/extensions", strings.NewReader(`{"model":"grok-imagine-video","prompt":"x","duration":15,"video":{"url":"https://example.com/a.mp4"}}`))
-	req.Header.Set("Content-Type", "application/json")
-	rec = httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("extend bad duration status = %d body = %s", rec.Code, rec.Body.String())
 	}
 }

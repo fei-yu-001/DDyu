@@ -496,7 +496,7 @@ export function ChatPanel({ apiKey, model, modelOptions, onModelChange, storageS
       {toolbarElement ? createPortal(<>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" className="rounded-full" aria-label={t("creativeConsole.newConversation")} onClick={startNewConversation} disabled={mutation.isPending}>
+            <Button type="button" variant="ghost" size="icon" className="rounded-sm" aria-label={t("creativeConsole.newConversation")} onClick={startNewConversation} disabled={mutation.isPending}>
               <SquarePen />
             </Button>
           </TooltipTrigger>
@@ -504,7 +504,7 @@ export function ChatPanel({ apiKey, model, modelOptions, onModelChange, storageS
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" className="rounded-full" aria-label={t("creativeConsole.clearCurrent")} onClick={clearConversation} disabled={messages.length === 0 || mutation.isPending}>
+            <Button type="button" variant="ghost" size="icon" className="rounded-sm" aria-label={t("creativeConsole.clearCurrent")} onClick={clearConversation} disabled={messages.length === 0 || mutation.isPending}>
               <Trash2 />
             </Button>
           </TooltipTrigger>
@@ -512,7 +512,7 @@ export function ChatPanel({ apiKey, model, modelOptions, onModelChange, storageS
         </Tooltip>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" className="rounded-full" aria-label={t("creativeConsole.history")} disabled={mutation.isPending}>
+            <Button type="button" variant="ghost" size="icon" className="rounded-sm" aria-label={t("creativeConsole.history")} disabled={mutation.isPending}>
               <History />
             </Button>
           </DropdownMenuTrigger>

@@ -1,0 +1,32 @@
+{
+  "service_ratelimit.go": [
+    "teamModelRateLimit", "teamRateLimitObservation", "buildForbiddenReauthPolicy",
+    "UpdateBuildForbiddenReauthPolicy", "shouldInvalidateBuildForbidden",
+    "markReauthRequired", "teamModelRateLimitKey", "rateLimitTeamFingerprint",
+    "shortTeamFingerprint", "activeTeamModelRateLimit", "pruneTeamModelRateLimitsLocked",
+    "refreshTeamModelRateLimitStateLocked", "markTeamModelRateLimit"
+  ],
+  "service_route.go": [
+    "resolvePublicModelRoutes", "eligibleConversationRoutes", "selectConversationRoute",
+    "orderConversationRouteTargets", "routeTargetScore", "routeProviderPriority",
+    "routeTargetSeed", "selectMediaRoute", "eligibleMediaRoutes",
+    "selectSchedulableMediaRoute", "selectSchedulableMediaRouteWithQuotaMode",
+    "selectSchedulableEligibleMediaRouteWithQuotaMode", "routingAttemptPolicy",
+    "newRoutingAttemptPolicy", "newRequestRoutingAttemptPolicy", "allows", "hasNext",
+    "nonAccountFailureFingerprintLimit", "streamIdleFailureFingerprintLimit"
+  ],
+  "service_retry.go": [
+    "isUpstreamStreamFailure", "streamFailureHealthPenalty", "upstreamResponseErrorHealthPenalty",
+    "auditRequestSucceeded", "isRetryableTransportFailure", "isSSOCredentialRejected",
+    "markSSOCredentialRejected", "markPermanentlyUnrefreshableCredentialRejected",
+    "markCredentialRejectedAfterPermanentRefresh", "shouldStopForNonAccountFingerprint",
+    "isRetryable", "isRetryableResponse", "isTerminalRequestForbidden",
+    "forcesAccountFailover", "applyRateLimitReconciliation", "parseRetryAfter", "firstError"
+  ],
+  "service_response.go": [
+    "createResponseAt", "forwardOwnedResponse", "readRetryableBody",
+    "parseFreeQuotaExhaustion", "finalizingBody", "Close", "cancelBillingReservation",
+    "newAuditEventID", "ResourceInput", "queueAccountModelSync", "rewriteAliasedModel",
+    "textBillingReservationTTL", "checkLedgerReady"
+  ]
+}

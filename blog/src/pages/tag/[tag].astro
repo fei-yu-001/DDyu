@@ -20,10 +20,20 @@ const { posts } = Astro.props;
 const tag = Astro.params.tag;
 ---
 <BaseLayout title={`#${tag} · DDyu`} description={`「${tag}」标签下的全部文章`}>
-  <h1 class="mb-2 text-2xl font-bold">标签：#{tag}</h1>
-  <div class="divide-y divide-slate-200 dark:divide-slate-800">
-    {posts.map((post) => (
-      <PostCard post={post} />
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2">
+      <a href="/" class="text-sm font-bold text-[#2c2c2c] hover:text-[#ff6b6b]">← 首页</a>
+      <span class="text-xs text-[#2c2c2c]/40">/</span>
+      <h1 class="inline-block rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#ffd93d] px-3 py-1 font-sans text-xl sm:text-2xl font-bold text-[#2c2c2c] shadow-[2px_2px_0px_#ff6b6b] rotate-[-1deg]">
+        #{tag}
+      </h1>
+    </div>
+    <span class="text-xs font-semibold text-[#2c2c2c]/60">共 {posts.length} 篇</span>
+  </div>
+
+  <div class="space-y-6">
+    {posts.map((post, idx) => (
+      <PostCard post={post} index={idx} />
     ))}
   </div>
 </BaseLayout>

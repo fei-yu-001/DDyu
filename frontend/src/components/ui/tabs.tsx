@@ -48,11 +48,11 @@ export const TabsList = React.forwardRef<React.ElementRef<typeof TabsPrimitive.L
     }, [updateIndicator]);
 
     return (
-      <TabsPrimitive.List ref={setListRef} className={cn("relative isolate inline-flex h-8 w-fit items-center gap-1 rounded-full bg-muted p-0.5", className)} {...props}>
+      <TabsPrimitive.List ref={setListRef} className={cn("relative isolate inline-flex h-9 w-fit items-center gap-1 rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#f8f7f0] p-1 shadow-[3px_3px_0px_#4ecdc4]", className)} {...props}>
         {indicator ? (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-0 top-0 z-0 rounded-full bg-background shadow-sm transition-[transform,width,height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            className="pointer-events-none absolute left-0 top-0 z-0 rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#ffd93d] shadow-[2px_2px_0px_#2c2c2c] transition-[transform,width,height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
             style={{ width: indicator.width, height: indicator.height, transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)` }}
           />
         ) : null}
@@ -65,7 +65,7 @@ export const TabsList = React.forwardRef<React.ElementRef<typeof TabsPrimitive.L
 export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
   return (
     <TabsPrimitive.Trigger
-      className={cn("relative z-10 inline-flex h-7 items-center justify-center rounded-full px-3 text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=active]:text-foreground", className)}
+      className={cn("relative z-10 inline-flex h-7 items-center justify-center rounded-sm px-3 text-xs font-medium text-[#2c2c2c] outline-none transition-colors hover:text-[#2c2c2c] focus-visible:ring-2 focus-visible:ring-[#4ecdc4] data-[state=active]:font-bold data-[state=active]:text-[#2c2c2c]", className)}
       {...props}
     />
   );

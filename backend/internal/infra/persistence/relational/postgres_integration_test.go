@@ -6,8 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
-	"log/slog"
 	"net/url"
 	"os"
 	"strconv"
@@ -17,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	auditapp "github.com/chenyme/grok2api/backend/internal/application/audit"
 	egressapp "github.com/chenyme/grok2api/backend/internal/application/egress"
 	"github.com/chenyme/grok2api/backend/internal/domain/account"
 	"github.com/chenyme/grok2api/backend/internal/domain/audit"
@@ -626,86 +623,6 @@ func TestPostgresBillingReservationAndAuditSettlementConcurrency(t *testing.T) {
 	if err != nil || stored.ReservedUsageUSDTicks != 0 || stored.BilledUsageUSDTicks != 100 {
 		t.Fatalf("cleanup and settlement billing state = %#v, err = %v", stored, err)
 	}
-}
-
-func TestPostgresAuditWriterRecoversAfterTerminatedTransaction(t *testing.T) {
-	dsn := os.Getenv("TEST_POSTGRES_DSN")
-	if dsn == "" {
-		t.Skip("TEST_POSTGRES_DSN is not configured")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	database, err := OpenPostgres(ctx, dsn, 10, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer database.Close()
-	if err := database.InitializeSchema(ctx); err != nil {
-		t.Fatal(err)
-	}
-	keys := NewClientKeyRepository(database)
-	key, err := keys.Create(ctx, clientkey.Key{Name: "postgres-terminated-writer", Prefix: "postgres-terminated-writer", SecretHash: testSecretHash, EncryptedSecret: testEncryptedToken, Enabled: true, BillingLimitUSDTicks: 1_000})
-	if err != nil {
-		t.Fatal(err)
-	}
-	const eventID = "evt_postgres_terminated_writer_0001"
-	if reserved, reserveErr := keys.ReserveBillingUsage(ctx, key.ID, eventID, 100, time.Now().UTC().Add(time.Hour)); reserveErr != nil || !reserved {
-		t.Fatalf("reserve billing usage: reserved=%v err=%v", reserved, reserveErr)
-	}
-
-	blocker := database.db.WithContext(ctx).Begin()
-	if blocker.Error != nil {
-		t.Fatal(blocker.Error)
-	}
-	if err := blocker.Exec("SELECT id FROM client_keys WHERE id = ? FOR UPDATE", key.ID).Error; err != nil {
-		t.Fatal(err)
-	}
-
-	service := auditapp.NewService(NewAuditRepository(database), slog.New(slog.NewTextHandler(io.Discard, nil)), 32, 16, 100*time.Millisecond)
-	service.UpdateWriterConfig(16, 100*time.Millisecond, time.Millisecond)
-	service.Start()
-	defer func() {
-		closeCtx, closeCancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer closeCancel()
-		if err := service.Close(closeCtx); err != nil {
-			t.Errorf("close audit service: %v", err)
-		}
-	}()
-	defer blocker.Rollback()
-	record := audit.Record{
-		EventID: eventID, RequestID: eventID, ClientKeyID: key.ID, ModelRouteID: 1,
-		Provider: "grok_build", Operation: audit.OperationResponses, UsageSource: audit.UsageSourceUpstream,
-		StatusCode: 200, CostInUSDTicks: 100, CreatedAt: time.Now().UTC(),
-		Attempts: []audit.Attempt{{Number: 1, Source: audit.AttemptSourceCredential, Stage: "credential", StartedAt: time.Now().UTC()}},
-	}
-	result := make(chan error, 1)
-	go func() { result <- service.Create(ctx, record) }()
-
-	pid := waitForPostgresLockWaiter(t, ctx, database.db)
-	var terminated bool
-	if err := database.db.WithContext(ctx).Raw("SELECT pg_terminate_backend(?)", pid).Scan(&terminated).Error; err != nil {
-		t.Fatal(err)
-	}
-	if !terminated {
-		t.Fatalf("PostgreSQL backend %d was not terminated", pid)
-	}
-	if err := blocker.Rollback().Error; err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case err := <-result:
-		if err != nil {
-			t.Fatalf("acknowledged audit did not recover after connection termination: %v", err)
-		}
-	case <-ctx.Done():
-		t.Fatalf("audit writer recovery timed out: %v", ctx.Err())
-	}
-	assertPostgresAuditSettlement(t, ctx, database, keys, key.ID, eventID, 100, 1)
-
-	if err := NewAuditRepository(database).CreateBatch(ctx, []audit.Record{record}); err != nil {
-		t.Fatalf("idempotent replay: %v", err)
-	}
-	assertPostgresAuditSettlement(t, ctx, database, keys, key.ID, eventID, 100, 1)
 }
 
 func TestPostgresAuditBatchRollsBackOnLockTimeoutAndRecovers(t *testing.T) {

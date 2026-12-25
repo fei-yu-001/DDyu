@@ -1,27 +1,52 @@
 ---
+import type { CollectionEntry } from "astro:content";
+
 interface Props {
   post: CollectionEntry<"blog">;
+  index?: number;
 }
 
-const { post } = Astro.props;
+const { post, index = 0 } = Astro.props;
 const date = post.data.date.toISOString().slice(0, 10);
 const href = `/post/${post.slug}/`;
+const rotationClass = index % 2 === 0 ? "rotate-[-0.4deg]" : "rotate-[0.4deg]";
 ---
-<div class="group relative block py-8">
-  <!-- 拉伸链接：整卡可点；标题与标签链接用 relative 抬到它之上保持独立可点 -->
+<div class={`group relative rounded-sm bg-[#fffef5] border-2 border-dashed border-[#2c2c2c] shadow-[4px_4px_0px_#4ecdc4] p-5 sm:p-6 transition-all duration-200 hover:shadow-[6px_6px_0px_#ff6b6b] hover:translate-x-[-1px] hover:translate-y-[-1px] ${rotationClass}`}>
+  <!-- 拉伸链接：整卡可点 -->
   <a href={href} aria-hidden="true" tabindex="-1" class="absolute inset-0"></a>
-  <div class="mb-1 flex flex-wrap items-center gap-x-3 text-sm text-slate-500 dark:text-slate-400">
-    <time datetime={post.data.date.toISOString()}>{date}</time>
-    {post.data.tags.map((tag) => (
-      <a href={`/tag/${tag}/`} class="relative hover:text-slate-800 dark:hover:text-slate-200">
-        #{tag}
-      </a>
-    ))}
+  
+  <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2 text-xs font-semibold text-[#2c2c2c]/70">
+      <span class="inline-block size-2 rounded-sm bg-[#ff6b6b] rotate-45"></span>
+      <time datetime={post.data.date.toISOString()}>{date}</time>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      {post.data.tags.map((tag) => (
+        <a
+          href={`/tag/${tag}/`}
+          class="relative z-10 rounded-sm border-2 border-dashed border-[#2c2c2c] bg-[#ffd93d]/60 px-2 py-0.5 text-xs font-semibold text-[#2c2c2c] shadow-[1px_1px_0px_#2c2c2c] transition-all hover:bg-[#ffd93d] hover:rotate-[-2deg]"
+        >
+          #{tag}
+        </a>
+      ))}
+    </div>
   </div>
-  <h2 class="text-2xl font-semibold">
-    <a href={href} class="relative group-hover:underline">{post.data.title}</a>
-  </h2>
+
+  <h3 class="font-sans text-xl sm:text-2xl font-bold text-[#2c2c2c] group-hover:text-[#ff6b6b] transition-colors">
+    <a href={href} class="relative z-10 underline decoration-dashed decoration-2 decoration-transparent group-hover:decoration-[#ff6b6b]">
+      {post.data.title}
+    </a>
+  </h3>
+
   {post.data.description && (
-    <p class="mt-2 text-slate-600 dark:text-slate-400">{post.data.description}</p>
+    <p class="mt-2.5 font-sans text-sm sm:text-base text-[#2c2c2c]/80 leading-relaxed">
+      {post.data.description}
+    </p>
   )}
+
+  <div class="mt-4 flex items-center justify-end">
+    <span class="relative z-10 font-sans text-xs font-bold text-[#2c2c2c] group-hover:translate-x-1 transition-transform">
+      翻开阅读 ➔
+    </span>
+  </div>
 </div>

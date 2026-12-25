@@ -16,14 +16,10 @@ import (
 	accountapp "github.com/chenyme/grok2api/backend/internal/application/account"
 	accountsyncapp "github.com/chenyme/grok2api/backend/internal/application/accountsync"
 	"github.com/chenyme/grok2api/backend/internal/application/adminauth"
-	auditapp "github.com/chenyme/grok2api/backend/internal/application/audit"
 	clientkeyapp "github.com/chenyme/grok2api/backend/internal/application/clientkey"
-	dashboardapp "github.com/chenyme/grok2api/backend/internal/application/dashboard"
 	egressapp "github.com/chenyme/grok2api/backend/internal/application/egress"
 	"github.com/chenyme/grok2api/backend/internal/application/gateway"
 	invalidationapp "github.com/chenyme/grok2api/backend/internal/application/invalidation"
-	iqapp "github.com/chenyme/grok2api/backend/internal/application/iq"
-	localaiapp "github.com/chenyme/grok2api/backend/internal/application/localai"
 	mediaapp "github.com/chenyme/grok2api/backend/internal/application/media"
 	modelapp "github.com/chenyme/grok2api/backend/internal/application/model"
 	quotarecoveryapp "github.com/chenyme/grok2api/backend/internal/application/quotarecovery"
@@ -38,7 +34,6 @@ import (
 	"github.com/chenyme/grok2api/backend/internal/infra/provider"
 	cliprovider "github.com/chenyme/grok2api/backend/internal/infra/provider/cli"
 	webprovider "github.com/chenyme/grok2api/backend/internal/infra/provider/web"
-	infraqualityguard "github.com/chenyme/grok2api/backend/internal/infra/qualityguard"
 	"github.com/chenyme/grok2api/backend/internal/infra/runtime/memory"
 	redisruntime "github.com/chenyme/grok2api/backend/internal/infra/runtime/redis"
 	"github.com/chenyme/grok2api/backend/internal/infra/security"
@@ -65,7 +60,6 @@ type Application struct {
 	logger          *slog.Logger
 	database        *relational.Database
 	server          *http.Server
-	audits          *auditapp.Service
 	responses       repository.ResponseRepository
 	cleanupLock     repository.DistributedLock
 	runtime         io.Closer
@@ -86,7 +80,6 @@ type Application struct {
 	web             *webprovider.Adapter
 	egress          *infraegress.Manager
 	egressOps       *egressapp.Service
-	iq              *iqapp.Service
 	startup         *startupState
 }
 
@@ -129,7 +122,6 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Applicat
 	clientKeyRepo := relational.NewClientKeyRepository(database)
 	auditRepo := relational.NewAuditRepository(database)
 	responseRepo := relational.NewResponseRepository(database)
-	dashboardRepo := relational.NewDashboardRepository(database)
 	runtimeSettingsRepo := relational.NewRuntimeSettingsRepository(database, cipher)
 	egressRepo := relational.NewEgressRepository(database)
 	mediaJobRepo := relational.NewMediaJobRepository(database)
@@ -321,28 +313,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Applicat
 	egressService.SetOperationsConfigInvalidator(egressManager)
 	egressManager.SetFailureProber(egressService.TestNode)
 	clientKeyService := clientkeyapp.NewService(clientKeyRepo, rateLimiter, concurrency, cfg.ClientKeyDefaults.RPMLimit, cfg.ClientKeyDefaults.MaxConcurrent, cipher)
-	qualityGuardIdentity, err := clientKeyService.EnsureQualityGuardIdentity(ctx, cfg.QualityGuard.Enabled)
-	if err != nil {
-		if runtimeStore != nil {
-			_ = runtimeStore.Close()
-		}
-		database.Close()
-		return nil, err
-	}
-	qualityGuardToken, err := infraqualityguard.Prepare(qualityGuardPath("bootstrap.json"), cfg.QualityGuard, cfg.Secrets.JWTSecret)
-	if err != nil {
-		if runtimeStore != nil {
-			_ = runtimeStore.Close()
-		}
-		database.Close()
-		return nil, err
-	}
-	auditService := auditapp.NewService(auditRepo, logger, cfg.Audit.BufferSize, cfg.Audit.BatchSize, cfg.Audit.FlushInterval.Value())
-	auditService.UpdateWriterConfig(cfg.Audit.BatchSize, cfg.Audit.FlushInterval.Value(), cfg.Audit.CommitDelay.Value())
-	auditService.UpdateLedgerConfig(auditLedgerConfig(cfg.Audit))
-	auditService.SetCommitObserver(clientKeyService.CompleteBillingBatch)
-	auditService.SetDropObserver(clientKeyService.ReleaseBillingProtectionBatch)
-	dashboardService := dashboardapp.NewService(dashboardRepo)
+
 	selector := gateway.NewSelector(accountRepo, concurrency, sticky, providers, cfg.Routing.StickyTTL.Value(), cfg.Routing.CooldownBase.Value(), cfg.Routing.CooldownMax.Value(), cfg.Routing.CapacityWait.Value())
 	selector.SetLogger(logger)
 	selector.UpdatePreferFreeBuild(cfg.Routing.PreferFreeBuild)
@@ -357,16 +328,13 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Applicat
 	accountRepo.SetInvalidationObserver(invalidationService.Notify)
 	modelRepo.SetInvalidationObserver(invalidationService.Notify)
 	clientKeyRepo.SetInvalidationObserver(invalidationService.Notify)
-	gatewayService := gateway.NewService(modelService, auditService, accountService, clientKeyService, providers, selector, responseRepo, cfg.Routing.MaxAttempts)
+	gatewayService := gateway.NewService(modelService, auditRepo, accountService, clientKeyService, providers, selector, responseRepo, cfg.Routing.MaxAttempts)
 	gatewayService.UpdateQualityRetry(qualityRetryRuntime(cfg.QualityGuard.RequestRetry))
-	gatewayService.UpdateVideoMaxAttempts(cfg.Routing.VideoMaxAttempts)
 	gatewayService.UpdateMarkBuildChatDeniedAsReauth(cfg.Routing.MarkBuildChatDeniedAsReauth)
 	gatewayService.SetLogger(logger)
 	egressService.SetQualityProber(gatewayService)
 	gatewayService.UpdateBuildForbiddenReauthPolicy(cfg.Accounts.MarkBuildForbiddenReauth, cfg.Accounts.BuildForbiddenReauthCodes)
 	gatewayService.UpdateRequestTimeout(cfg.Server.RequestTimeout.Value())
-	gatewayService.ConfigureMedia(mediaJobRepo, cfg.Provider.Web.MediaConcurrency)
-	gatewayService.ConfigureMediaAssets(mediaService)
 	quotaRecoveryService := quotarecoveryapp.NewService(logger, quotaQueue, accountService, cfg.Provider.Web.RecoveryBackoffBase.Value(), cfg.Provider.Web.RecoveryBackoffMax.Value())
 	quotaRecoveryService.SetBulkPool(syncPool)
 	inferenceConcurrency := httpmiddleware.NewConcurrencyGate(cfg.Server.MaxConcurrentRequests)
@@ -415,52 +383,16 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Applicat
 		reasoningReplay.UpdateConfig(reasoningreplay.Config{Enabled: next.Routing.ReasoningReplayEnabled, TTL: next.Routing.ReasoningReplayTTL.Value()})
 		gatewayService.UpdateMaxAttempts(next.Routing.MaxAttempts)
 		gatewayService.UpdateQualityRetry(qualityRetryRuntime(next.QualityGuard.RequestRetry))
-		gatewayService.UpdateVideoMaxAttempts(next.Routing.VideoMaxAttempts)
 		gatewayService.UpdateMarkBuildChatDeniedAsReauth(next.Routing.MarkBuildChatDeniedAsReauth)
 		gatewayService.UpdateBuildForbiddenReauthPolicy(next.Accounts.MarkBuildForbiddenReauth, next.Accounts.BuildForbiddenReauthCodes)
-		auditService.UpdateWriterConfig(next.Audit.BatchSize, next.Audit.FlushInterval.Value(), next.Audit.CommitDelay.Value())
-		auditService.UpdateLedgerConfig(auditLedgerConfig(next.Audit))
 		clientKeyService.UpdateDefaults(next.ClientKeyDefaults.RPMLimit, next.ClientKeyDefaults.MaxConcurrent)
 		accountService.UpdateAutoCleanConfig(accountAutoCleanConfig(next.Accounts))
 	})
 	updateService := updatecheckapp.NewService(buildinfo.CurrentVersion(), nil)
-	// 本机 grok CLI 直连通道（创意工坊「本地 AI」）：关闭时不创建服务、不注册路由。
-	var localAIService *localaiapp.Service
-	if cfg.LocalAI.Enabled {
-		service, err := localaiapp.New(localaiapp.Config{
-			Bin:             cfg.LocalAI.GrokBin,
-			WorkDir:         cfg.LocalAI.WorkDir,
-			Timeout:         cfg.LocalAI.Timeout.Value(),
-			MaxConcurrent:   cfg.LocalAI.MaxConcurrent,
-			DisallowedTools: cfg.LocalAI.DisallowedTools,
-		}, logger)
-		if err != nil {
-			if runtimeStore != nil {
-				_ = runtimeStore.Close()
-			}
-			database.Close()
-			return nil, err
-		}
-		localAIService = service
-	}
-
 	startup := newStartupState(len(windows))
 	readiness := func(readyCtx context.Context) httpserver.ReadinessSnapshot {
-		return readinessSnapshot(readyCtx, startup, runtimeHealth, modelRepo, accountRepo, providers, auditService)
+		return readinessSnapshot(readyCtx, startup, runtimeHealth, modelRepo, accountRepo, providers)
 	}
-	qualityGuardProbe := egressapp.QualityProbeInput{}
-	if cfg.QualityGuard.Enabled {
-		qualityGuardProbe = egressapp.QualityProbeInput{
-			ClientKeyID: qualityGuardIdentity.ID, Model: cfg.QualityGuard.Model,
-			Prompt: infraqualityguard.ProbePrompt, Expected: infraqualityguard.ProbeExpected,
-			MaxOutputTokens: cfg.QualityGuard.MaxOutputTokens,
-		}
-	}
-	iqService := iqapp.NewService(accountRepo, gatewayService, logger)
-	iqService.SetConfig(iqRuntimeConfig(cfg, qualityGuardIdentity.ID))
-	// The gate is wired to the selector, not baked into a candidate snapshot, so
-	// this call costs nothing and a verdict takes effect on the next request.
-	selector.SetIQGate(iqService.Enabled(), iqService.StaleAfter())
 	mediaReadSigner, err := mediaauth.NewSigner(cfg.Secrets.JWTSecret, 0)
 	if err != nil {
 		if runtimeStore != nil {
@@ -470,13 +402,13 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Applicat
 		return nil, fmt.Errorf("初始化作品读取签名: %w", err)
 	}
 	mediaService.SetMediaSigner(mediaReadSigner)
-	router := httpserver.New(httpserver.Dependencies{Logger: logger, RequestTimeout: cfg.Server.RequestTimeout.Value(), MaxBodyBytes: cfg.Server.MaxBodyBytes, TrustedProxies: cfg.Server.TrustedProxies, ConcurrencyGate: inferenceConcurrency, SecureCookies: cfg.Auth.SecureCookies, SwaggerEnabled: cfg.Server.SwaggerEnabled, PublicAPIBaseURL: cfg.Frontend.EffectivePublicAPIBaseURL(), FrontendStaticPath: cfg.Frontend.StaticPath, BlogStaticPath: cfg.Frontend.BlogStaticPath, Readiness: readiness, TrafficReady: startup.acceptsTraffic, AdminAuth: adminService, Accounts: accountService, AccountSync: accountSyncService, Models: modelService, ClientKeys: clientKeyService, Audits: auditService, Dashboard: dashboardService, Gateway: gatewayService, Media: mediaService, Settings: settingsService, Egress: egressService, IQ: iqService, QualityGuardStatePath: qualityGuardPath("state.json"), QualityGuardConfigPath: qualityGuardPath("runtime-config.json"), QualityGuardToken: qualityGuardToken, QualityGuardProbe: qualityGuardProbe, Updates: updateService, LocalAI: localAIService, MediaReadSigner: mediaReadSigner, MediaReadURLResolver: mediaService.SignedMediaPath})
+	router := httpserver.New(httpserver.Dependencies{Logger: logger, RequestTimeout: cfg.Server.RequestTimeout.Value(), MaxBodyBytes: cfg.Server.MaxBodyBytes, TrustedProxies: cfg.Server.TrustedProxies, ConcurrencyGate: inferenceConcurrency, SecureCookies: cfg.Auth.SecureCookies, PublicAPIBaseURL: cfg.Frontend.EffectivePublicAPIBaseURL(), FrontendStaticPath: cfg.Frontend.StaticPath, BlogStaticPath: cfg.Frontend.BlogStaticPath, Readiness: readiness, TrafficReady: startup.acceptsTraffic, AdminAuth: adminService, Accounts: accountService, AccountSync: accountSyncService, Models: modelService, ClientKeys: clientKeyService, Gateway: gatewayService, Media: mediaService, Settings: settingsService, Egress: egressService, QualityGuardStatePath: qualityGuardPath("state.json"), QualityGuardConfigPath: qualityGuardPath("runtime-config.json"), Updates: updateService, MediaReadSigner: mediaReadSigner, MediaReadURLResolver: mediaService.SignedMediaPath})
 	server := &http.Server{Addr: cfg.Server.Listen, Handler: router, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: cfg.Server.ReadTimeout.Value(), IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10}
 	return &Application{
 		logger: logger, database: database, server: server,
-		audits: auditService, responses: responseRepo, cleanupLock: refreshLock, runtime: runtimeStore,
+		responses: responseRepo, cleanupLock: refreshLock, runtime: runtimeStore,
 		settingsBus: settingsBus, invalidationBus: invalidationBus, settings: settingsService, gateway: gatewayService, media: mediaService, quotaRecovery: quotaRecoveryService, accounts: accountService, models: modelService, clientKeys: clientKeyService, updates: updateService, invalidations: invalidationService,
-		accountRepo: accountRepo, modelRepo: modelRepo, providers: providers, web: webAdapter, egress: egressManager, egressOps: egressService, iq: iqService, startup: startup,
+		accountRepo: accountRepo, modelRepo: modelRepo, providers: providers, web: webAdapter, egress: egressManager, egressOps: egressService, startup: startup,
 	}, nil
 }
 
@@ -535,42 +467,7 @@ func qualityRetryRuntime(value config.QualityGuardRequestRetryConfig) gateway.Qu
 	}
 }
 
-// iqRuntimeConfig maps the config.yaml IQ block onto the service.
-//
-// The model falls back to the quality-guard model, and the fallback egress node
-// to that guard's first configured node. Both are deliberate: an operator who
-// has already told the gateway which model and node answer quality probes on its
-// behalf should not have to say it twice, and leaving them empty would silently
-// disable the gate rather than mis-configure it.
-func iqRuntimeConfig(cfg config.Config, clientKeyID uint64) iqapp.Config {
-	value := iqapp.Config{
-		Enabled:       cfg.IQ.Enabled,
-		StaleAfter:    cfg.IQ.StaleAfter.Value(),
-		Interval:      cfg.IQ.Interval.Value(),
-		RetryInterval: cfg.IQ.RetryInterval.Value(),
-		MaxPerRun:     cfg.IQ.MaxPerRun,
-		Concurrency:   cfg.IQ.Concurrency,
-		Model:         strings.TrimSpace(cfg.IQ.Model),
-		EgressNodeID:  cfg.IQ.EgressNodeID,
-		ClientKeyID:   clientKeyID,
-	}
-	if value.Model == "" {
-		value.Model = strings.TrimSpace(cfg.QualityGuard.Model)
-	}
-	if value.EgressNodeID == 0 && len(cfg.QualityGuard.NodeIDs) > 0 {
-		value.EgressNodeID = cfg.QualityGuard.NodeIDs[0]
-	}
-	return value
-}
 
-func auditLedgerConfig(value config.AuditConfig) auditapp.LedgerConfig {
-	return auditapp.LedgerConfig{
-		Mode:                      auditapp.LedgerMode(value.LedgerMode),
-		FailureThreshold:          value.LedgerFailureThreshold,
-		UnhealthyGrace:            value.LedgerUnhealthyGrace.Value(),
-		QueueHighWatermarkPercent: value.LedgerQueueHighWatermarkPct,
-	}
-}
 
 func mediaConfig(cfg config.Config) mediaapp.Config {
 	return mediaapp.Config{
@@ -582,14 +479,7 @@ func mediaConfig(cfg config.Config) mediaapp.Config {
 
 // Run 启动 HTTP 服务和本地后台维护任务。
 func (a *Application) Run(ctx context.Context) error {
-	a.audits.Start()
-	defer func() {
-		closeCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := a.audits.Close(closeCtx); err != nil {
-			a.logger.Warn("audit_shutdown_failed", "error", err)
-		}
-	}()
+
 	runCtx, cancelBackground := context.WithCancel(ctx)
 	var background sync.WaitGroup
 	defer func() {
@@ -654,17 +544,7 @@ func (a *Application) Run(ctx context.Context) error {
 		})
 		return nil
 	})
-	startBackground("audit_retention_cleanup", func(taskCtx context.Context) error {
-		a.runPeriodicTask(taskCtx, time.Hour, "audit_retention_cleanup", func(runCtx context.Context) error {
-			retentionDays := a.settings.Get().Config.Audit.RetentionDays
-			if retentionDays == 0 {
-				return nil
-			}
-			_, err := a.audits.PurgeOutdated(runCtx, retentionDays)
-			return err
-		})
-		return nil
-	})
+
 	startBackground("quota_recovery", func(taskCtx context.Context) error {
 		a.quotaRecovery.Run(taskCtx)
 		return nil
@@ -693,14 +573,7 @@ func (a *Application) Run(ctx context.Context) error {
 		a.runModelCatalogCatchup(taskCtx)
 		return nil
 	})
-	startBackground("video_recovery", func(taskCtx context.Context) error {
-		a.gateway.RunVideoRecovery(taskCtx)
-		return nil
-	})
-	startBackground("video_workers", func(taskCtx context.Context) error {
-		a.gateway.RunVideoWorkers(taskCtx)
-		return nil
-	})
+
 	startBackground("media_cleanup", func(taskCtx context.Context) error {
 		a.media.RunCleanup(taskCtx, func(err error) {
 			a.logger.Warn("media_cleanup_failed", "error", err)
@@ -726,7 +599,6 @@ func (a *Application) Run(ctx context.Context) error {
 		a.runPeriodicTask(taskCtx, time.Minute, "egress_operations", a.egressOps.RunMaintenance)
 		return nil
 	})
-	startBackground("iq_scan", a.runIQScanLoop)
 	if a.settingsBus != nil {
 		startBackground("settings_change_listener", func(taskCtx context.Context) error {
 			return a.settingsBus.ListenSettingsChanges(taskCtx, func(eventCtx context.Context) error {
@@ -754,83 +626,6 @@ func (a *Application) Run(ctx context.Context) error {
 		}
 		return err
 	}
-}
-
-// runIQScanLoop drives the periodic IQ scan.
-//
-// It deliberately does NOT use runPeriodicTask: that helper caps each run at
-// min(interval, 5m), and one scan is up to MaxPerRun real model calls that each
-// think for 80-200s. A fixed cap would kill every run partway through, leaving
-// the tail of the pool permanently untested.
-//
-// Two layers keep scans from overlapping: a cross-instance DistributedLock, and
-// the service's own in-process guard (which also covers a manual sweep fired
-// from the panel). The first tick is delayed rather than immediate so a restart
-// does not immediately fire several hundred model calls.
-func (a *Application) runIQScanLoop(ctx context.Context) error {
-	cfg := a.iq.ScanConfig()
-	if !cfg.Enabled {
-		// Park until shutdown rather than returning. runSupervisedTask treats any
-		// return with a live context as a crash and restarts the task, so a plain
-		// `return nil` here would spin the supervisor forever while the gate is off
-		// — precisely the configuration where it should be silent.
-		a.logger.Info("iq_scan_disabled")
-		<-ctx.Done()
-		return nil
-	}
-	interval := cfg.Interval
-	if interval <= 0 {
-		interval = account.DefaultIQCheckInterval
-	}
-	// A scan is bounded by MaxPerRun accounts x up to 3 attempts x the model's
-	// worst-case think time. Cap the budget at the lock TTL so a slow scan can
-	// never outlive its own lease and get overlapped by the next instance.
-	budget := minDuration(interval, iqapp.IQScanLockTTL)
-	a.logger.Info("iq_scan_started", "interval", interval, "max_per_run", cfg.MaxPerRun, "concurrency", cfg.Concurrency)
-	timer := time.NewTimer(interval)
-	defer timer.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-timer.C:
-		}
-		a.runIQScanOnce(ctx, budget)
-		resetTimer(timer, interval)
-	}
-}
-
-func (a *Application) runIQScanOnce(ctx context.Context, budget time.Duration) {
-	runCtx, cancel := context.WithTimeout(ctx, budget)
-	defer cancel()
-	if a.cleanupLock != nil {
-		// Acquire the shared maintenance lease under a short context so a slow
-		// runtime store cannot hold up the loop; the scan itself runs on
-		// runCtx.
-		lockCtx, lockCancel := context.WithTimeout(ctx, 5*time.Second)
-		release, acquired, err := a.cleanupLock.Acquire(lockCtx, "iq_scan", iqapp.IQScanLockTTL)
-		lockCancel()
-		if err != nil {
-			a.logger.Warn("iq_scan_lock_failed", "error", err)
-			return
-		}
-		if !acquired {
-			a.logger.Debug("iq_scan_locked_elsewhere")
-			return
-		}
-		defer release()
-	}
-	result, err := a.iq.RunScan(runCtx)
-	if err != nil {
-		a.logger.Warn("iq_scan_failed", "error", err)
-		return
-	}
-	if result.Skipped {
-		a.logger.Debug("iq_scan_skipped")
-		return
-	}
-	a.logger.Info("iq_scan_completed", "total", result.Total, "pass", result.Pass,
-		"fail", result.Fail, "unknown", result.Unknown, "errored", result.Failed)
 }
 
 func (a *Application) cleanupExpiredResponses(ctx context.Context, now time.Time) error {
@@ -893,9 +688,7 @@ func (a *Application) logPerformanceMetrics() {
 	perfmetrics.Default.SetGauge("db_idle_connections", databaseLabels, int64(stats.Idle))
 	perfmetrics.Default.SetGauge("db_wait_count", databaseLabels, stats.WaitCount)
 	perfmetrics.Default.SetGauge("db_wait_duration_us", databaseLabels, stats.WaitDuration.Microseconds())
-	if a.audits != nil {
-		a.audits.LedgerSnapshot()
-	}
+
 	if a.accounts != nil {
 		quota := a.accounts.QuotaRefreshStats()
 		labels := perfmetrics.Labels{Subsystem: "quota", Operation: "refresh"}

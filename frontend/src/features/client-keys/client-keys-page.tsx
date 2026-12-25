@@ -446,7 +446,7 @@ export function ClientKeysPage() {
                   {form.formState.errors.expiresAt ? <p className="text-xs text-destructive">{form.formState.errors.expiresAt.message}</p> : null}
                 </div>
               </div>
-              <section className="flex items-center justify-between gap-4 rounded-lg bg-muted/25 px-3 py-2.5">
+              <section className="flex items-center justify-between gap-4 rounded-sm bg-muted/25 px-3 py-2.5">
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <Label htmlFor="key-model-aliases">{t("keys.modelAliases")}</Label>
@@ -470,14 +470,14 @@ export function ClientKeysPage() {
                 </div>
                 <Switch className="shrink-0" id="key-model-aliases" checked={allowModelAliases} onCheckedChange={(checked) => form.setValue("allowModelAliases", checked, { shouldDirty: true })} />
               </section>
-              <section className="flex items-center justify-between gap-4 rounded-lg bg-muted/25 px-3 py-2.5">
+              <section className="flex items-center justify-between gap-4 rounded-sm bg-muted/25 px-3 py-2.5">
                 <div className="min-w-0">
                   <Label htmlFor="key-enabled">{keyEnabled ? t("common.enabled") : t("common.disabled")}</Label>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("keys.enabledDescription")}</p>
                 </div>
                 <Switch className="shrink-0" id="key-enabled" checked={keyEnabled} onCheckedChange={(checked) => form.setValue("enabled", checked)} />
               </section>
-              <div className="overflow-hidden rounded-lg border">
+              <div className="overflow-hidden rounded-sm border">
                 <div className="divide-y">
                   <div className="flex min-h-12 items-center gap-3 px-3">
                     <Label className="shrink-0">{t("keys.providerScope")}</Label>
@@ -606,8 +606,8 @@ export function ClientKeysPage() {
           <div className="min-w-0 space-y-1.5">
             <Label>{t("keys.secretLabel")}</Label>
             <div className="flex h-8 w-full min-w-0 overflow-hidden rounded-md border border-input bg-secondary/55">
-              <code className="flex min-w-0 flex-1 select-all items-center overflow-x-auto whitespace-nowrap px-3 font-mono text-xs text-muted-foreground">{secretDialog?.secret ?? ""}</code>
-              <CopyButton value={secretDialog?.secret ?? ""} copyLabel={t("keys.copySecret")} disabled={!secretDialog?.secret} className="h-full w-8 shrink-0 rounded-none border-l" onCopied={() => toast.success(t("common.copied"))} />
+              <code className="flex min-w-0 flex-1 select-all items-center overflow-x-auto whitespace-nowrap px-3 font-sans text-xs text-muted-foreground">{secretDialog?.secret ?? ""}</code>
+              <CopyButton value={secretDialog?.secret ?? ""} copyLabel={t("keys.copySecret")} disabled={!secretDialog?.secret} className="h-full w-8 shrink-0 rounded-sm border-l" onCopied={() => toast.success(t("common.copied"))} />
             </div>
           </div>
           <DialogFooter><Button type="button" variant="secondary" size="sm" onClick={() => setSecretDialog(null)}>{t("common.close")}</Button></DialogFooter>
@@ -647,8 +647,8 @@ function BillingUsage({ value }: { value: ClientKeyDTO }) {
   return (
     <div className="min-w-0 space-y-1.5">
       <div className="truncate text-xs tabular-nums" title={`${formatUSD(used, i18n.language)} / ${formatUSD(limit, i18n.language)}`}>{formatUSD(used, i18n.language)} / {formatUSD(limit, i18n.language)}</div>
-      <div className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-        <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${percent}%` }} />
+      <div className="h-1 overflow-hidden rounded-sm bg-muted" aria-hidden="true">
+        <div className="h-full rounded-sm bg-emerald-500 transition-[width]" style={{ width: `${percent}%` }} />
       </div>
     </div>
   );

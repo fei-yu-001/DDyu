@@ -1,0 +1,43 @@
+{
+  "chat_input.go": [
+    "normalizeOpenAIInput", "normalizeLatestImageInput", "normalizeImageMessage",
+    "rawTextValue", "contentTextAndAttachments", "extractFileAttachment",
+    "extractImageURL", "cleanChatToken"
+  ],
+  "chat_parse.go": [
+    "consumeUpstream", "consumeUpstreamWithCitations", "consumeUpstreamInto",
+    "consumeJSONObjects", "parseUpstreamFrame", "collectModelResponse",
+    "mergeModelResponseText", "modelResponseStreamError", "webResponseError",
+    "antiBotProviderResponse", "collectModelResponseImages", "recordGeneratedImage",
+    "markModeratedImage"
+  ],
+  "chat_search.go": [
+    "collectSearchSources", "collectWebSearchResults", "collectXSearchResults",
+    "appendSearchSource", "collectServerTool", "serverToolKey", "webServerToolName",
+    "applyParsedToolCalls", "upsertHostedSearchCall", "appendHostedSearchSources",
+    "hostedSearchActionSources", "xaiHostedSearchOutputItems", "xaiServerSideToolUsage",
+    "lookupSourcePageTitle", "searchSourceTitle", "citationAnnotation",
+    "chatURLCitation", "responsesURLCitation", "responsesAnnotations",
+    "xaiCitationURLs", "finalizeXAIAnnotations", "chatAnnotations", "chatToolCalls",
+    "estimateToolCallTokens"
+  ],
+  "chat_result.go": [
+    "buildOpenAIResult", "applyWebStopSequences", "nullableWebString",
+    "webAnthropicToolID", "webMessagesSearchBlocks", "shouldEmitWebMessagesSearch",
+    "webMessagesSearchRequests", "archiveChatImages"
+  ],
+  "chat_stream.go": [
+    "webMessagesStream", "newWebMessagesStream", "Start", "Delta", "bufferSearchText",
+    "startText", "writeTextDelta", "Tools", "startWebSearch", "finishWebSearch",
+    "Finish", "closeThinking", "closeText", "writeWebStreamDelta",
+    "writeWebStreamToolCalls", "webStopFilter", "newWebStopFilter", "Push", "Flush",
+    "writeStreamStart", "webVisibleStreamPhase", "Allow", "writeStreamDelta",
+    "writeStreamToolCalls", "writeStreamDone", "writeStreamAnnotations", "writeSSE"
+  ],
+  "chat_http.go": [
+    "estimateTokens", "newWebID", "streamHeaders", "jsonHeaders", "jsonProviderResponse",
+    "releaseBody", "Close", "cancelBody", "readerCloser", "appendUniqueString",
+    "containsString", "collectCardAttachment", "cardAttachmentData",
+    "imageURLFromCardData", "renderChatCard", "releaseStatsigRetry", "feedbackAntiBot"
+  ]
+}

@@ -219,37 +219,3 @@ func TestBlogStaticFilesTakeOverRootPath(t *testing.T) {
 		})
 	}
 }
-
-func TestSwaggerRegistrationFollowsStartupConfig(t *testing.T) {
-	disabledDeps := testDependencies()
-	disabledDeps.Logger = slog.Default()
-	disabled := New(disabledDeps)
-	disabledRequest := httptest.NewRequest(http.MethodGet, "/swagger/doc.json", nil)
-	disabledRecorder := httptest.NewRecorder()
-	disabled.ServeHTTP(disabledRecorder, disabledRequest)
-	if disabledRecorder.Code != http.StatusNotFound {
-		t.Fatalf("disabled swagger status = %d, want %d", disabledRecorder.Code, http.StatusNotFound)
-	}
-
-	enabledDeps := testDependencies()
-	enabledDeps.Logger = slog.Default()
-	enabledDeps.SwaggerEnabled = true
-	enabled := New(enabledDeps)
-	enabledRequest := httptest.NewRequest(http.MethodGet, "/swagger/doc.json", nil)
-	enabledRecorder := httptest.NewRecorder()
-	enabled.ServeHTTP(enabledRecorder, enabledRequest)
-	if enabledRecorder.Code != http.StatusOK {
-		t.Fatalf("enabled swagger status = %d, want %d", enabledRecorder.Code, http.StatusOK)
-	}
-	var document struct {
-		Info struct {
-			Title string `json:"title"`
-		} `json:"info"`
-	}
-	if err := json.Unmarshal(enabledRecorder.Body.Bytes(), &document); err != nil {
-		t.Fatalf("decode swagger document: %v", err)
-	}
-	if document.Info.Title != "Grok2API" {
-		t.Fatalf("swagger title = %q, want %q", document.Info.Title, "Grok2API")
-	}
-}

@@ -5,20 +5,22 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/shared/lib/cn"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4ecdc4] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:translate-x-[1px] hover:translate-y-[1px] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-primary/84",
+          "border-2 border-dashed border-[#2c2c2c] bg-[#2c2c2c] text-[#fffef5] shadow-[3px_3px_0px_#4ecdc4] hover:bg-[#2c2c2c]/90",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90",
+          "border-2 border-dashed border-[#2c2c2c] bg-[#ff6b6b] text-[#2c2c2c] shadow-[3px_3px_0px_#2c2c2c] hover:bg-[#ff6b6b]/90 font-bold",
         outline:
-          "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
+          "border-2 border-dashed border-[#2c2c2c] bg-[#fffef5] text-[#2c2c2c] shadow-[3px_3px_0px_#4ecdc4] hover:bg-[#f8f7f0]",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border-2 border-dashed border-[#2c2c2c] bg-[#f8f7f0] text-[#2c2c2c] shadow-[3px_3px_0px_#ffd93d] hover:bg-[#fffef5]",
+        ghost:
+          "border-2 border-dashed border-transparent hover:border-[#2c2c2c] hover:bg-[#f8f7f0] text-[#2c2c2c]",
+        link:
+          "border-0 text-[#2c2c2c] underline-offset-4 hover:underline shadow-none hover:translate-x-0 hover:translate-y-0 active:translate-x-0 active:translate-y-0",
       },
       size: {
         default: "h-8 px-3 text-xs",

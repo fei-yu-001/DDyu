@@ -366,7 +366,7 @@ export function ModelsPage() {
                   <div className="space-y-2 sm:col-span-2"><Label htmlFor="model-upstream-id">{t("models.upstream")}</Label><Input id="model-upstream-id" {...form.register("upstreamModel")} />{form.formState.errors.upstreamModel ? <p className="text-xs text-destructive">{form.formState.errors.upstreamModel.message}</p> : null}</div>
                 </div>
               ) : null}
-              <section className="rounded-lg bg-muted/25 p-3">
+              <section className="rounded-sm bg-muted/25 p-3">
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -405,7 +405,7 @@ export function ModelsPage() {
                   </div>
                 ) : null}
               </section>
-              <section className="flex items-center justify-between gap-4 rounded-lg bg-muted/35 px-3 py-2.5">
+              <section className="flex items-center justify-between gap-4 rounded-sm bg-muted/35 px-3 py-2.5">
                 <div className="min-w-0">
                   <Label htmlFor="model-enabled">{modelEnabled ? t("common.enabled") : t("common.disabled")}</Label>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("models.enabledDescription")}</p>
@@ -441,7 +441,7 @@ function ModelProvider({ provider }: { provider: ModelRouteDTO["provider"] }) {
   const color = provider === "grok_web" ? "bg-quota-product-2" : provider === "grok_console" ? "bg-quota-product-4" : "bg-quota-product-1";
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
-      <span className={cn("size-2 rounded-full", color)} />
+      <span className={cn("size-2 rounded-sm", color)} />
       {label}
     </span>
   );

@@ -174,45 +174,43 @@ export function GalleryPage() {
 
 function ImageCard({ image, locale, selectionMode, selected, onSelectedChange }: { image: MediaAssetDTO; locale: string; selectionMode: boolean; selected: boolean; onSelectedChange: (checked: boolean) => void }) {
   const { t } = useTranslation();
-  // 作品读取需要凭证：列表接口返回的 url 带短期签名，必须沿用它的 query；
-  // 缺失时退回同源相对路径（此时只有管理员会话能读）。
   const imageURL = mediaReadURL(image.url, `/v1/media/images/${encodeURIComponent(image.id)}`);
   return (
-    <article className="group relative min-w-0 [content-visibility:auto] [contain-intrinsic-size:0_280px]">
+    <article className="group relative min-w-0 rounded-sm bg-[#fffef5] border-2 border-dashed border-[#2c2c2c] shadow-[3px_3px_0px_#4ecdc4] p-2.5 transition-all duration-200 hover:rotate-[-0.5deg] hover:shadow-[5px_5px_0px_#ff6b6b]">
       <Checkbox
         checked={selected}
         onCheckedChange={(checked) => onSelectedChange(checked === true)}
         aria-label={t("common.selectItem", { name: image.id })}
-        className={cn("absolute left-2 top-2 z-10 bg-background/90 shadow-sm backdrop-blur-sm transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100", selected && "md:opacity-100")}
+        className={cn("absolute left-4 top-4 z-10 bg-[#fffef5] border-2 border-dashed border-[#2c2c2c] shadow-[2px_2px_0px_#ffd93d] transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100", selected && "md:opacity-100")}
       />
       <a
         href={imageURL}
         target="_blank"
         rel="noreferrer"
         aria-label={selectionMode ? t("common.selectItem", { name: image.id }) : t("media.images.openImage", { id: image.id })}
-        className={cn("block min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40", selectionMode && "cursor-pointer")}
+        className={cn("block min-w-0 rounded-sm focus-visible:outline-none", selectionMode && "cursor-pointer")}
         onClick={(event) => {
           if (!selectionMode) return;
           event.preventDefault();
           onSelectedChange(!selected);
         }}
       >
-        <div className="relative aspect-square overflow-hidden rounded-lg bg-muted">
-          <img src={imageURL} alt={image.id} loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.025]" />
-          {selected ? <span className="pointer-events-none absolute inset-0 rounded-lg ring-1 ring-inset ring-primary/70" aria-hidden="true" /> : null}
+        <div className="relative aspect-square overflow-hidden rounded-sm border-2 border-dashed border-[#2c2c2c]/30 bg-[#f8f7f0]">
+          <img src={imageURL} alt={image.id} loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]" />
+          {selected ? <span className="pointer-events-none absolute inset-0 rounded-sm ring-2 ring-inset ring-[#ff6b6b]" aria-hidden="true" /> : null}
           {!selectionMode ? (
-            <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-background/85 text-foreground opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+            <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-sm bg-[#fffef5] text-[#2c2c2c] border-2 border-dashed border-[#2c2c2c] opacity-0 shadow-[2px_2px_0px_#ffd93d] transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
               <ArrowUpRight className="size-3.5" />
             </span>
           ) : null}
         </div>
-        <div className="space-y-1 px-0.5 pt-2.5 text-xs">
+        <div className="space-y-1 px-0.5 pt-2 text-xs">
           <div className="flex min-w-0 items-center justify-between gap-2">
-            <span className="min-w-0 flex-1 truncate font-medium" title={image.id}>{image.id}</span>
-            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{formatBytes(image.sizeBytes, locale)}</span>
+            <span className="min-w-0 flex-1 truncate font-sans font-semibold text-[#2c2c2c]" title={image.id}>{image.id}</span>
+            <span className="shrink-0 text-[11px] tabular-nums text-[#2c2c2c]/60">{formatBytes(image.sizeBytes, locale)}</span>
           </div>
-          <div className="flex min-w-0 items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <span className="min-w-0 truncate uppercase" title={image.mimeType}>{formatMediaType(image)}</span>
+          <div className="flex min-w-0 items-center justify-between gap-2 text-[11px] text-[#2c2c2c]/60">
+            <span className="min-w-0 truncate uppercase font-semibold text-[#ff6b6b]">{formatMediaType(image)}</span>
             <span className="shrink-0 whitespace-nowrap">{formatDateTime(image.createdAt, locale)}</span>
           </div>
         </div>
@@ -243,7 +241,7 @@ function GallerySummary({ loading, unavailable, totalImages, totalBytes, locale 
 function GalleryEmptyState({ message }: { message: string }) {
   return (
     <div className="flex min-h-72 flex-col items-center justify-center gap-3 text-center text-muted-foreground">
-      <span className="flex size-10 items-center justify-center rounded-full bg-muted/70">
+      <span className="flex size-10 items-center justify-center rounded-sm bg-muted/70">
         <ImageIcon className="size-5 stroke-1.5" />
       </span>
       <p className="text-sm">{message}</p>
@@ -256,7 +254,7 @@ function ImageGridLoading() {
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" aria-hidden="true">
       {Array.from({ length: 10 }, (_, index) => (
         <div key={index} className="min-w-0">
-          <div className="aspect-square animate-pulse rounded-lg bg-muted" />
+          <div className="aspect-square animate-pulse rounded-sm bg-muted" />
           <div className="space-y-2 px-0.5 pt-2.5">
             <div className="h-3 w-3/4 animate-pulse rounded bg-muted" />
             <div className="h-2.5 w-1/2 animate-pulse rounded bg-muted" />
